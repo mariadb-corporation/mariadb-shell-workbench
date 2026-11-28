@@ -15,7 +15,7 @@
 - `patches/@theia+plugin-ext+*.patch` → the tree-view welcome fix, MariaDB container ranks and reveal.
   Edited by hand: a line added or removed in one hunk shifts the `+` start line of every later hunk
   of that file; test with patch-package against a pristine `npm pack` of the Theia package.
-- `patches/@theia+core+*.patch` → side panel default widths, menu bar seal, `THEIA_SOCKET`.
+- `patches/@theia+core+*.patch` → side panel default widths, menu bar seal, Select All left to a focused webview, `THEIA_SOCKET`.
 - `deploy/Debian/` → the multi-user server (Debian 13 / Ubuntu 24.04; `FRAME_ANCESTORS` for consoles,
   kept in `/etc/mariadb-shell-workbench/frame-ancestors`): setup scripts in order (`setup-base.sh`,
   `install-restd.sh`, `setup-keycloak.sh`, `setup-keycloak-realm.sh <host> <user>...`,

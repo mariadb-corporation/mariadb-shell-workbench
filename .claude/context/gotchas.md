@@ -2,6 +2,10 @@
 
 [Back to the index](../PROJECT_CONTEXT.md)
 
+- **`npx patch-package <pkg>` writes the patch from what is in `node_modules` now:** a `node_modules`
+  patched with an older version of the patch (one edited by hand since) silently drops the newer
+  changes. Compare the regenerated patch with the committed one, or add a hunk by hand and check it
+  with `git apply --check` against a clean copy of the package (`npm pack <pkg>@<version>`).
 - **Theia webviews and partitioned cookies cannot be tested in the Playwright Firefox build:** its
   service workers did not serve `theia-resource` requests (webviews blank) and it does not show
   partitioned cookies. Verify webviews and the iframe login in a real Firefox.

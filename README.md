@@ -187,6 +187,15 @@ run; they are hidden from that view (`.vscode/settings.json`).
   menu bar's icon slot (`#theia:icon`, empty in Theia; margin `7px 5px 3px 8px`): a CSS mask in the title bar's text color with
   `mariadb-shell-agent/mariadb/assets/seal-mono.svg` (its view box `0 0 316 355`, paths only, URI-encoded); after a
   change of that asset, regenerate the data URI in `src/browser/style/index.css`.
+  It also keeps Select All (`core.selectAll`, Cmd/Ctrl+A) out of the window's document while a
+  webview has focus: Theia forwards a webview's keydown to its keybindings (an Electron workaround),
+  and the command's `document.execCommand('selectAll')` then selected the webview iframes too, which
+  Chromium tints whole in the selection color. With focus in an iframe the command does nothing; the
+  webview has already selected inside itself. And `iframe { user-select: none }` in
+  `src/browser/style/index.css`, so a Select All with focus in the window itself still selects its
+  text but no longer tints the webviews. Symptom without it: Cmd+A in Overview or MariaDB Shell
+  Agent turns every open webview blue until something else in the window is clicked. Unchanged in
+  Theia 1.77.0 and 1.78.0-next.48.
 
 ## Desktop app
 

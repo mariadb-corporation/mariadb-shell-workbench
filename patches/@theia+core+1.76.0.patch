@@ -1,3 +1,24 @@
+diff --git a/node_modules/@theia/core/lib/browser/common-frontend-contribution.js b/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
+index a3b041a..e0f5024 100644
+--- a/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
++++ b/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
+@@ -482,7 +482,15 @@ let CommonFrontendContribution = class CommonFrontendContribution {
+             }
+         });
+         commandRegistry.registerCommand(common_commands_1.CommonCommands.SELECT_ALL, {
+-            execute: () => document.execCommand('selectAll')
++            execute: () => {
++                // Focus in a webview: its keydown is forwarded here, and the webview has already
++                // selected inside itself. Selecting the window's document would select the webview
++                // iframes too, which Chromium tints whole in the selection color.
++                if (document.activeElement instanceof HTMLIFrameElement) {
++                    return;
++                }
++                document.execCommand('selectAll');
++            }
+         });
+         commandRegistry.registerCommand(common_commands_1.CommonCommands.FIND, {
+             execute: () => { }
 diff --git a/node_modules/@theia/core/lib/browser/shell/application-shell.js b/node_modules/@theia/core/lib/browser/shell/application-shell.js
 index 552466e..2b92350 100644
 --- a/node_modules/@theia/core/lib/browser/shell/application-shell.js
@@ -63,7 +84,7 @@ index a6208a2..5d19c94 100644
              const address = server.address();
              const url = typeof address === 'string' ? address : this.getHttpUrl(address, this.cliParams.ssl);
 diff --git a/node_modules/@theia/core/src/browser/style/index.css b/node_modules/@theia/core/src/browser/style/index.css
-index 1a0e299..55320f1 100644
+index 1a0e299..0f7446c 100644
 --- a/node_modules/@theia/core/src/browser/style/index.css
 +++ b/node_modules/@theia/core/src/browser/style/index.css
 @@ -232,8 +232,12 @@ blockquote {
@@ -81,3 +102,13 @@ index 1a0e299..55320f1 100644
  }
  
  .theia-mod-disabled,
+@@ -353,3 +357,9 @@ button.secondary[disabled],
+ .theia-cursor-no-drop:active {
+     cursor: no-drop;
+ }
++
++/* Webview iframes are never painted as selected: a Select All in the window's document selects them
++   too, and Chromium tints each one whole in the selection color. */
++iframe {
++  user-select: none;
++}

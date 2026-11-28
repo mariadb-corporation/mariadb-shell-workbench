@@ -72,7 +72,7 @@
   window: left 350 px, right 450 px for MariaDB Shell Agent's chat) and puts the MariaDB seal into the
   menu bar's empty icon slot (`.theia-icon`, a CSS mask with a data URI of
   `mariadb-shell-agent/mariadb/assets/seal-mono.svg`, its view box `0 0 316 355`, paths only; regenerate
-  it when that asset changes, in both `node_modules` and `electron/node_modules`, then `npx patch-package @theia/core`). It also adds `THEIA_SOCKET`: the backend listens on that Unix socket
+  it when that asset changes, in both `node_modules` and `electron/node_modules`, then `npx patch-package @theia/core`). Its Select All does nothing while a webview has focus, and webview iframes get `user-select: none` (else Cmd+A tints every webview blue). It also adds `THEIA_SOCKET`: the backend listens on that Unix socket
   instead of `--hostname`/`--port` (the multi-user server; a stale socket file is removed first; macOS
   limits socket paths to 104 characters). Not reported upstream: no Eclipse Contributor Agreement.
 - **Theme:** default Light Modern / Dark Modern by `prefers-color-scheme`, evaluated when the IDE loads
