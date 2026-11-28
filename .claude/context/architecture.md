@@ -89,8 +89,8 @@
   user an instance and an account of their own). MariaDB's `dev` Claude plugin (skills, `mariadb` MCP
   server, LSP for `.sql`, CLI-guard hook) comes with MariaDB Shell Agent from 26.11.3, which installs
   it into `~/.mariadb-shell-agent/extensions/dev` of the user on start (patch 0019 in
-  `mariadb-shell-agent`) and replaces, once, the GitHub copy that the workbench's former
-  `scripts/install-ai-plugins.sh` installed before every start. The workbench installs no plugin
-  itself any more. LSP is on via `"mariadb-shell-agent.experimentalLsp": true` in
+  `mariadb-shell-agent`), from a copy in its global storage. A `dev` copy installed from
+  `https://github.com/mariadb/ai-plugins` (older installs have one) is replaced once; one from
+  another source is left alone. The workbench installs no plugin itself. LSP is on via `"mariadb-shell-agent.experimentalLsp": true` in
   `~/.theia/settings.json`. Search uses the system `rg` (apt `ripgrep`): the bundled arm64 ripgrep
   crashes on a Raspberry Pi's 16 KiB pages.

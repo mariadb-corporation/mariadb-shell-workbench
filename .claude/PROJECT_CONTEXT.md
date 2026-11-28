@@ -45,8 +45,9 @@ Read this index first, then only the files the task touches. Current state and n
 - Desktop app: built in CI for macOS arm64/x64, Linux x64/arm64 and Windows x64/arm64 and published
   as GitHub pre-releases (`gh release list`). A local macOS arm64 build starts with the bundled
   shell and daemon first on the backend's PATH. On macOS, `install.sh` installs a release into
-  `/Applications` and the unsigned app opens from there without a Gatekeeper prompt. The Linux and
-  Windows packages have never been installed.
+  `/Applications` and the unsigned app opens from there without a Gatekeeper prompt. On macOS arm64
+  the MariaDB views and MariaDB Shell Agent work in it, and the agent installs its dev plugin. The
+  Linux and Windows packages have never been installed.
 - Open: switching the OS between light and dark while the IDE is open takes effect on the next reload.
 - Open: Overview and MariaDB Shell Agent once stayed empty in a real Firefox: the backend answered 404
   for their `theia-resource/...` requests, so Firefox's service worker for `webview.<host>` did not
@@ -56,7 +57,9 @@ Read this index first, then only the files the task touches. Current state and n
 ## Next steps
 
 1. Optional: a small Theia frontend contribution that follows `prefers-color-scheme` changes live.
-2. Drop the plugin-ext patch once Theia fixes the welcome-widget lookup (check on each Theia upgrade).
+2. On each Theia upgrade, drop what Theia fixed: the plugin-ext patch's welcome-widget lookup, and
+   the core patch's Select All guard and `iframe { user-select: none }` once Select All leaves a
+   focused webview alone (still needed in 1.77.0 and 1.78.0-next.48).
 3. MariaDB Shell Agent: bridge the Web Shell's WebSockets if the terminal or live-browser features are
    needed (`mariadb-shell-agent` work).
 4. Raise `setup-base.sh`'s default `MARIADB_SHELL_TAG` to a 26.11 release (it carries the REST tools'
@@ -73,8 +76,9 @@ Read this index first, then only the files the task touches. Current state and n
    Keycloak's theme files in nginx so theme changes reach browsers. Capacity: about 1.3 GiB per
    working user, so a 4 GB server holds about two (closed tabs keep their IDE for the 90-minute
    idle time); size the server for the expected users.
-7. Desktop app: install and start the Linux and Windows packages; try the MariaDB views and MariaDB Shell
-   Agent in it; an installer for Linux and Windows next to `install.sh`; sign and notarize for macOS
-   (needs an Apple Developer ID) and sign for Windows, after which releases need not be
+7. Desktop app: install and start the Linux and Windows packages and try the MariaDB views and
+   MariaDB Shell Agent there; raise the agent's tag in `scripts/fetch-extensions.mjs` (the release
+   builds' source) to a release from 26.11.3, the first that bundles the dev plugin; an installer
+   for Linux and Windows next to `install.sh`; sign and notarize for macOS (needs an Apple Developer ID) and sign for Windows, after which releases need not be
    pre-releases; consider asar with the native modules and `plugins/` unpacked.
 8. Run `deploy/Raspberry-Pi-OS/` once on a fresh Raspberry Pi OS image.

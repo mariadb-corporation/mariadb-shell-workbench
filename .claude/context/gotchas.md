@@ -6,6 +6,18 @@
   patched with an older version of the patch (one edited by hand since) silently drops the newer
   changes. Compare the regenerated patch with the committed one, or add a hunk by hand and check it
   with `git apply --check` against a clean copy of the package (`npm pack <pkg>@<version>`).
+- **A key pressed in a webview also runs Theia's keybindings:** `webview.ts` forwards its keydown (an
+  Electron workaround), so a command that acts on `document` acts on the main window, which holds the
+  webview iframes. Select All selected them and Chromium tinted every webview blue (fixed in the core
+  patch); a command like that must check `document.activeElement instanceof HTMLIFrameElement`.
+- **Driving the desktop app in a test:** start the packaged binary
+  (`electron/dist/mac-arm64/MariaDB Shell Workbench.app/Contents/MacOS/...`, with
+  `ELECTRON_RUN_AS_NODE` unset) with `--remote-debugging-port=<port>` and use the DevTools protocol
+  from Node (`fetch` the `/json` target list, global `WebSocket`): `Input.dispatchMouseEvent` and
+  `Input.dispatchKeyEvent` reach webviews, and `Page.captureScreenshot` shows them, unlike the
+  Playwright Firefox. Key events sent this way skip the macOS app menu. The app shares `~/.theia` and
+  `~/.mariadb-shell-agent` with a local browser IDE; `THEIA_CONFIG_DIR` and
+  `MARIADB_SHELL_AGENT_HOME` pointing to empty folders give it a fresh profile.
 - **Theia webviews and partitioned cookies cannot be tested in the Playwright Firefox build:** its
   service workers did not serve `theia-resource` requests (webviews blank) and it does not show
   partitioned cookies. Verify webviews and the iframe login in a real Firefox.
