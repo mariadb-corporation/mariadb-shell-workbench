@@ -42,8 +42,8 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     with `--no-same-owner`: its tarball's files are 1001:1001, which root's tar keeps. SSH takes
     keys only (`sshd_config.d/00-workbench.conf` from `setup-base.sh`).
   - The template unit: `User=%i`, `NoNewPrivileges`, `PrivateTmp`, `ProtectHome=tmpfs` +
-    `BindPaths=/home/%i`, `MemoryHigh=1536M`/`MemoryMax=2G`, `CPUQuota=150%`,
-    `install-ai-plugins.sh` as `ExecStartPre`. With MariaDB Shell Agent loaded an IDE needs about
+    `BindPaths=/home/%i`, `MemoryHigh=1536M`/`MemoryMax=2G`, `CPUQuota=150%`.
+    With MariaDB Shell Agent loaded an IDE needs about
     1.2–1.4 GiB (MariaDB Shell Agent's four CLI processes alone 700–850 MiB); at 1G it swapped. The
     daemon scopes keep 1G/1536M (`DAEMON_LIMITS` in the spawner).
   - Keycloak 26 in podman under `/sso` (data in the local MariaDB, `KC_CACHE=local`: otherwise JGroups

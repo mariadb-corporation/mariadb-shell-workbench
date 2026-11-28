@@ -12,7 +12,6 @@ app (`electron/`).
 | --- | --- |
 | `package.json` | The Theia browser application: Theia packages, built-in VS Code extensions from Open VSX (`theiaPlugins`) |
 | `scripts/add-mariadb-extension.sh` | Unpacks the MariaDB extension `.vsix` into `plugins/` |
-| `scripts/install-ai-plugins.sh` | Installs MariaDB's `dev` plugin from `github.com/mariadb/ai-plugins` into MariaDB Shell Agent before each start, if missing |
 | `deploy/Debian/` | A Debian or Ubuntu server: one IDE per Linux user on demand, Keycloak with authenticator app ([deploy/Debian/README.md](deploy/Debian/README.md)) |
 | `deploy/Raspberry-Pi-OS/` | A Raspberry Pi: one IDE for one user, Keycloak with authenticator app ([deploy/Raspberry-Pi-OS/README.md](deploy/Raspberry-Pi-OS/README.md)) |
 | `scripts/run-dev.sh` | Starts (or restarts) the app from a checkout on `127.0.0.1:3000`, log in `theia.log` |
@@ -134,7 +133,6 @@ run; they are hidden from that view (`.vscode/settings.json`).
 | `plugin:mariadb-shell-agent` | Unpacks the newest universal `.vsix` from `../mariadb-shell-agent/mariadb/dist` into `plugins/` and moves its view to the right side bar | After a new MariaDB Shell Agent build (optional for now) |
 | `build` | Builds the browser app, production mode | After `npm ci` and after changes to `package.json` or `patches/` |
 | `build:dev` | The same in development mode: faster, unminified, with source maps | While working on the app |
-| `prestart` | Installs MariaDB's `dev` plugin into MariaDB Shell Agent if missing (`scripts/install-ai-plugins.sh`) | Runs by itself before `start` |
 | `start` | Starts the browser app on `http://localhost:3000` with the extensions in `plugins/` | To use the local browser IDE |
 | `build:standalone` | Builds the desktop app and packages it into `electron/dist/` (`scripts/build-standalone.sh`) | To make installable packages |
 | `start:standalone` | Builds the desktop app and starts it from the checkout (`scripts/start-standalone.sh`) | To try the desktop app |
@@ -218,7 +216,6 @@ build runs on (electron-builder); the build copies the extensions from `plugins/
   without those checkouts, such as CI. `GITHUB_TOKEN` is sent with the downloads when set.
 - Differences from the browser app: no `application.confirmExit: always` (a desktop window would ask
   at every quit), and `@theia/ffmpeg`'s install script is allowed (the Electron target needs it).
-  `scripts/install-ai-plugins.sh` does not run; MariaDB Shell Agent installs plugins on its own.
 - Not signed (no Apple Developer ID; `mac.identity` is `null`): a downloaded copy needs
   right-click → Open, or `xattr -dr com.apple.quarantine "MariaDB Shell Workbench.app"`.
 - App icon: `images/mariadb-shell-workbench-icon.svg`, rendered at build time (`electron/scripts/render-icons.mjs`,

@@ -34,8 +34,6 @@
 - `scripts/add-mariadb-shell-agent-extension.sh` (`npm run plugin:mariadb-shell-agent`) → unpacks the newest
   `*-universal.vsix` from `../mariadb-shell-agent/mariadb/dist` (built there with
   `mariadb/build-vsix.sh universal`) into `plugins/mariadb.mariadb-shell-agent`.
-- `scripts/install-ai-plugins.sh` → installs `dev@mariadb` from GitHub into MariaDB Shell Agent before each
-  start, if missing.
 - `scripts/run-dev.sh` → ad-hoc Theia start in a checkout (the service is the normal way).
 - `electron/` + `scripts/build-standalone.sh` (`npm run build:standalone`) → the desktop app: the same
   Theia app with target `electron` in its own folder (own `node_modules`, lock file, `../patches`),
