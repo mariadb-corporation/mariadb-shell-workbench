@@ -16,7 +16,6 @@ EnvironmentFile=/etc/mariadb-shell-workbench/workbench.env
 # Socket srwxrwx--- <user>:www-data (group from the setgid directory).
 UMask=0007
 ExecStartPre=+/usr/bin/install -d -o %i -g www-data -m 2750 /run/mariadb-shell-workbench/%i
-ExecStartPre=-/opt/mariadb-shell-workbench/scripts/install-ai-plugins.sh
 ExecStart=/usr/local/bin/node lib/backend/main.js /home/%i/workspace --plugins=local-dir:plugins
 # Before the stop ends the IDE's cgroup: move the user's sandboxes and REST daemons out of it, they
 # may serve web apps (also run when the IDE exits on its own; the spawner does it every minute too).

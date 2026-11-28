@@ -4,5 +4,4 @@
 cd "$(dirname "$0")/.."
 pkill -f "[l]ib/backend/main.js" && sleep 3
 . ~/.profile
-scripts/install-ai-plugins.sh || true
 nohup npx theia start ~/ide-workspace --hostname 127.0.0.1 --port 3000 --plugins=local-dir:plugins > theia.log 2>&1 &
