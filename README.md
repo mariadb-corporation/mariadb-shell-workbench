@@ -196,6 +196,12 @@ run; they are hidden from that view (`.vscode/settings.json`).
   text but no longer tints the webviews. Symptom without it: Cmd+A in Overview or MariaDB Shell
   Agent turns every open webview blue until something else in the window is clicked. Unchanged in
   Theia 1.77.0 and 1.78.0-next.48.
+  It also sets `overflow: clip` on `#theia-app-shell`: some parts of the shell reach past the window
+  (the side bars' hidden tab copies Theia measures tabs with, for example, at a window zoom above
+  100%), and Theia's `html, body { overflow: hidden }` stops only the user from scrolling the page,
+  not the browser scrolling a focused element into view. Symptom without it: the whole window content
+  shifts up (here by 30 px at 120% zoom), cutting off the tabs, until a reload. `overflow: clip` on
+  `html` would not do: the root element hands it to the viewport, which treats it as `hidden`.
 
 ## Desktop app
 
