@@ -84,7 +84,7 @@ index 797e061..5528758 100644
              const address = server.address();
              const url = typeof address === 'string' ? address : this.getHttpUrl(address, this.cliParams.ssl);
 diff --git a/node_modules/@theia/core/src/browser/style/index.css b/node_modules/@theia/core/src/browser/style/index.css
-index ef370c3..d442d79 100644
+index ef370c3..9e23cc1 100644
 --- a/node_modules/@theia/core/src/browser/style/index.css
 +++ b/node_modules/@theia/core/src/browser/style/index.css
 @@ -234,8 +234,12 @@ blockquote {
@@ -102,7 +102,7 @@ index ef370c3..d442d79 100644
  }
  
  .theia-mod-disabled,
-@@ -355,3 +359,9 @@ button.secondary[disabled],
+@@ -355,3 +359,17 @@ button.secondary[disabled],
  .theia-cursor-no-drop:active {
      cursor: no-drop;
  }
@@ -111,4 +111,12 @@ index ef370c3..d442d79 100644
 +   too, and Chromium tints each one whole in the selection color. */
 +iframe {
 +  user-select: none;
++}
++
++/* patched (mariadb-shell-workbench): nothing in the shell reaches past the window. Some parts do (the
++   side bars' hidden tab copies used for measuring, for example, at a window zoom above 100%), and the
++   page, whose overflow: hidden stops only the user's scrolling, then scrolls when an element there
++   gets focus: the whole window content shifted up and stayed so. */
++#theia-app-shell {
++  overflow: clip;
 +}
