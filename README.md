@@ -1,6 +1,6 @@
 # MariaDB Shell Workbench
 
-A browser IDE built on [Eclipse Theia](https://theia-ide.org/) 1.76 that hosts the MariaDB VS Code
+A browser IDE built on [Eclipse Theia](https://theia-ide.org/) 1.77 that hosts the MariaDB VS Code
 extension (`../vscode-extension`), which runs on the MariaDB Shell, and the MariaDB Shell Agent
 extension (`../mariadb-shell-agent`). It runs in the browser from a server of your own
 (`deploy/`), can be shown inside cloud consoles by userscripts, and builds as a desktop
@@ -150,13 +150,13 @@ run; they are hidden from that view (`.vscode/settings.json`).
 
 ## Theia patches
 
-- `@theia+plugin-ext+1.76.0.patch`: view welcome content of an extension tree view never follows
+- `@theia+plugin-ext+1.77.0.patch`: view welcome content of an extension tree view never follows
   context key changes when the view was created with `canSelectMany`, `showCollapseAll` or a drag
   and drop controller. `PluginViewRegistry.getTreeViewWelcomeWidget` looks the widget up with
   `{ id }`, but the widget manager keys it by all its creation options, so the lookup finds nothing.
   The patch looks it up by `id`. Symptom without it: the MariaDB Connections view stays on
   "Looking for MariaDB connections..." although the extension set `mariadb.connectionsView`.
-  Still present on Theia master (2026-10-22); drop the patch once fixed upstream.
+  Still present in Theia 1.77.0; drop the patch once fixed upstream.
   The same patch places the MariaDB view containers (`MARIADB_CONTAINERS` in
   `plugin-view-registry.js`): MariaDB Shell first in the activity bar (above Explorer) and MariaDB
   Shell Agent first in the secondary side bar (above Outline); MariaDB Shell's two other containers,
@@ -165,8 +165,8 @@ run; they are hidden from that view (`.vscode/settings.json`).
   both side bars start expanded. Theia ids are `workbench.view.extension.<container id>`, and a rank
   of 0 is ignored (falsy). `scripts/add-mariadb-shell-agent-extension.sh` moves the MariaDB Shell Agent container
   from `activitybar` to `secondarySidebar` in the unpacked manifest (local VS Code keeps it left).
-  Theia expands only the first view it adds to a container; `MARIADB_VIEWS_COLLAPSED` starts MariaDB
-  Deployments' Deployments view expanded and Deployment Vendors collapsed.
+  Since Theia 1.77 a view starts collapsed only when its manifest says `"visibility": "collapsed"`, as in
+  VS Code; `MARIADB_VIEWS_COLLAPSED` also starts MariaDB Deployments' Deployment Vendors collapsed.
   A browser with a saved layout needs F1 → Reset Workbench Layout once.
   It also keeps the metadata of a notebook an extension creates from data
   (`workspace.openNotebookDocument(type, data)`): `$tryCreateNotebook` in
@@ -180,7 +180,7 @@ run; they are hidden from that view (`.vscode/settings.json`).
   empty view. The patch fires it as long as the view holds only placeholders (tree widgets without
   `model.proxy`). Symptom without it: such a view shows its welcome content, or nothing, for good.
 
-- `@theia+core+1.76.0.patch`: fixed side panel widths instead of Theia's default (`initialSizeRatio`
+- `@theia+core+1.77.0.patch`: fixed side panel widths instead of Theia's default (`initialSizeRatio`
   0.191 of the window width): left 350 px, right 450 px for MariaDB Shell Agent's chat (`initialSize`, a
   new option read by `SidePanelHandler.getDefaultPanelSize`, at most half the window). Only for layouts
   without a saved size; F1 → Reset Workbench Layout applies it to an existing one. Also the MariaDB seal in the
