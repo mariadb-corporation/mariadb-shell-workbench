@@ -77,8 +77,7 @@ Read this index first, then only the files the task touches. Current state and n
    working user, so a 4 GB server holds about two (closed tabs keep their IDE for the 90-minute
    idle time); size the server for the expected users.
 7. Desktop app: install and start the Linux and Windows packages and try the MariaDB views and
-   MariaDB Shell Agent there; raise the agent's tag in `scripts/fetch-extensions.mjs` (the release
-   builds' source) to a release from 26.11.3, the first that bundles the dev plugin; an installer
+   MariaDB Shell Agent there; an installer
    for Linux and Windows next to `install.sh`; sign and notarize for macOS (needs an Apple Developer ID) and sign for Windows, after which releases need not be
    pre-releases; consider asar with the native modules and `plugins/` unpacked.
 8. Run `deploy/Raspberry-Pi-OS/` once on a fresh Raspberry Pi OS image.

@@ -20,7 +20,7 @@ const extensions = [
     {
         // The universal build has no node-pty and runs on every platform.
         repo: 'mariadb-corporation/mariadb-shell-agent',
-        tag: process.env.MARIADB_SHELL_AGENT_TAG || 'v26.11.1',
+        tag: process.env.MARIADB_SHELL_AGENT_TAG || 'v26.11.3',
         asset: version => `mariadb-shell-agent-${version}-universal.vsix`,
         unpack: 'add-mariadb-shell-agent-extension.sh',
     },
