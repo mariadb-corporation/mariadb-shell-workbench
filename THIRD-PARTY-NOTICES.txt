@@ -37,7 +37,7 @@ Bundled VS Code extensions
    Each extension is in plugins/ (resources/app/plugins/ in the desktop app)
    with its own license files:
 
-   - MariaDB Shell (mariadb.mariadb-shell 26.11.0): plugins/mariadb.mariadb-shell/extension/LICENSE.txt
+   - MariaDB Shell (mariadb.mariadb-shell 26.11.3): plugins/mariadb.mariadb-shell/extension/LICENSE.txt
    - MariaDB Shell Agent (mariadb.mariadb-shell-agent 26.11.3): plugins/mariadb.mariadb-shell-agent/extension/LICENSE.txt, plugins/mariadb.mariadb-shell-agent/extension/NOTICES.txt
    - Builtin Notebook Output Renderers (built-in) (vscode.builtin-notebook-renderers 1.95.3): plugins/vscode.builtin-notebook-renderers/extension/LICENSE-vscode.txt
    - Configuration Editing (built-in) (vscode.configuration-editing 1.95.3): plugins/vscode.configuration-editing/extension/LICENSE-vscode.txt
