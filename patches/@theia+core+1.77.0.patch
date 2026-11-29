@@ -1,11 +1,11 @@
 diff --git a/node_modules/@theia/core/lib/browser/common-frontend-contribution.js b/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
-index a3b041a..e0f5024 100644
+index 1f52853..e221120 100644
 --- a/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
 +++ b/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
-@@ -482,7 +482,15 @@ let CommonFrontendContribution = class CommonFrontendContribution {
+@@ -503,7 +503,15 @@ let CommonFrontendContribution = class CommonFrontendContribution {
              }
          });
-         commandRegistry.registerCommand(common_commands_1.CommonCommands.SELECT_ALL, {
+         commandRegistry.registerCommand(CommonCommands.SELECT_ALL, {
 -            execute: () => document.execCommand('selectAll')
 +            execute: () => {
 +                // Focus in a webview: its keydown is forwarded here, and the webview has already
@@ -17,13 +17,13 @@ index a3b041a..e0f5024 100644
 +                document.execCommand('selectAll');
 +            }
          });
-         commandRegistry.registerCommand(common_commands_1.CommonCommands.FIND, {
+         commandRegistry.registerCommand(CommonCommands.FIND, {
              execute: () => { }
 diff --git a/node_modules/@theia/core/lib/browser/shell/application-shell.js b/node_modules/@theia/core/lib/browser/shell/application-shell.js
-index 552466e..2b92350 100644
+index 568df30..e4dde92 100644
 --- a/node_modules/@theia/core/lib/browser/shell/application-shell.js
 +++ b/node_modules/@theia/core/lib/browser/shell/application-shell.js
-@@ -2084,13 +2084,20 @@ exports.ApplicationShell = ApplicationShell = ApplicationShell_1 = tslib_1.__dec
+@@ -2096,13 +2096,20 @@ export { ApplicationShell };
              emptySize: 140,
              expandThreshold: 140,
              expandDuration: 0,
@@ -47,10 +47,10 @@ index 552466e..2b92350 100644
      });
      function isOpenToSideMode(mode) {
 diff --git a/node_modules/@theia/core/lib/browser/shell/side-panel-handler.js b/node_modules/@theia/core/lib/browser/shell/side-panel-handler.js
-index 35b84d1..a0fb00c 100644
+index fa82840..970ae31 100644
 --- a/node_modules/@theia/core/lib/browser/shell/side-panel-handler.js
 +++ b/node_modules/@theia/core/lib/browser/shell/side-panel-handler.js
-@@ -489,6 +489,11 @@ let SidePanelHandler = class SidePanelHandler {
+@@ -556,6 +556,11 @@ let SidePanelHandler = class SidePanelHandler {
      getDefaultPanelSize() {
          const parent = this.container.parent;
          if (parent && parent.isVisible) {
@@ -63,10 +63,10 @@ index 35b84d1..a0fb00c 100644
          }
      }
 diff --git a/node_modules/@theia/core/lib/node/backend-application.js b/node_modules/@theia/core/lib/node/backend-application.js
-index a6208a2..5d19c94 100644
+index 797e061..5528758 100644
 --- a/node_modules/@theia/core/lib/node/backend-application.js
 +++ b/node_modules/@theia/core/lib/node/backend-application.js
-@@ -214,7 +214,15 @@ let BackendApplication = class BackendApplication {
+@@ -211,7 +211,15 @@ let BackendApplication = class BackendApplication {
               * so we defer `process.exit` to let time for logging in the parent process */
              setTimeout(process.exit, 0, 1);
          });
@@ -84,10 +84,10 @@ index a6208a2..5d19c94 100644
              const address = server.address();
              const url = typeof address === 'string' ? address : this.getHttpUrl(address, this.cliParams.ssl);
 diff --git a/node_modules/@theia/core/src/browser/style/index.css b/node_modules/@theia/core/src/browser/style/index.css
-index 1a0e299..0f7446c 100644
+index ef370c3..d442d79 100644
 --- a/node_modules/@theia/core/src/browser/style/index.css
 +++ b/node_modules/@theia/core/src/browser/style/index.css
-@@ -232,8 +232,12 @@ blockquote {
+@@ -234,8 +234,12 @@ blockquote {
  .theia-icon {
      width: 32px;
      height: 18px;
@@ -102,7 +102,7 @@ index 1a0e299..0f7446c 100644
  }
  
  .theia-mod-disabled,
-@@ -353,3 +357,9 @@ button.secondary[disabled],
+@@ -355,3 +359,9 @@ button.secondary[disabled],
  .theia-cursor-no-drop:active {
      cursor: no-drop;
  }

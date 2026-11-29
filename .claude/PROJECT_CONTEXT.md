@@ -59,7 +59,8 @@ Read this index first, then only the files the task touches. Current state and n
 1. Optional: a small Theia frontend contribution that follows `prefers-color-scheme` changes live.
 2. On each Theia upgrade, drop what Theia fixed: the plugin-ext patch's welcome-widget lookup, and
    the core patch's Select All guard and `iframe { user-select: none }` once Select All leaves a
-   focused webview alone (still needed in 1.77.0 and 1.78.0-next.48).
+   focused webview alone (still needed in 1.77.0 and 1.78.0-next.48). Since 1.77 Theia ships ES
+   modules: patch-package refuses any fuzz, so regenerate the patches from the new `lib/` code.
 3. MariaDB Shell Agent: bridge the Web Shell's WebSockets if the terminal or live-browser features are
    needed (`mariadb-shell-agent` work).
 4. Raise `setup-base.sh`'s default `MARIADB_SHELL_TAG` to a 26.11 release (it carries the REST tools'

@@ -50,13 +50,16 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Native modules (keytar, native-keymap, node-pty) are compiled for Electron.
+      # Native modules (keytar, native-keymap, node-pty) are compiled for Electron. Electron 44's
+      # headers need GCC 13 or Clang; ubuntu-22.04 has GCC 11, so they are compiled with Clang.
       - name: Install Linux build dependencies
         if: matrix.os == 'linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -qqy --no-install-recommends \
-            build-essential python3 pkg-config libx11-dev libxkbfile-dev libsecret-1-dev
+            build-essential clang python3 pkg-config libx11-dev libxkbfile-dev libsecret-1-dev
+          echo CC=clang >> "$GITHUB_ENV"
+          echo CXX=clang++ >> "$GITHUB_ENV"
 
       # add-mariadb-extension.sh and add-mariadb-shell-agent-extension.sh unpack a .vsix with unzip.
       - name: Install unzip (Windows)
