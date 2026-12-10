@@ -1,18 +1,24 @@
 name: Workbench-Release
 
-# Builds the desktop app (scripts/build-standalone.sh) for the six platforms on every push to
-# release/candidate, the release trigger, as MariaDB Shell does. Each platform's packages are
-# uploaded as an artifact of the run; publish-release.yml turns a successful run into a GitHub
-# release.
+# Builds the desktop app (scripts/build-standalone.sh) for the six platforms. Started by hand
+# only, as MariaDB Shell's release build is; /release starts it on release/candidate with the
+# macOS packages signed:
+#   gh workflow run release.yml --ref release/candidate -f sign=true
+# Each platform's packages are uploaded as an artifact of the run; publish-release.yml turns a
+# successful run whose macOS packages were signed into a GitHub release. Without sign=true the
+# run builds the same packages unsigned, for trying them out, and asks for no approval.
 #
 # A runner has no sibling checkouts, so the two MariaDB extensions come from their GitHub releases
 # (MARIADB_EXTENSIONS_FROM=releases); MariaDB Shell and the REST daemon always do. Their tags are
 # pinned in scripts/fetch-extensions.mjs and scripts/fetch-bundled-tools.mjs.
 
 on:
-  push:
-    branches: [ "release/candidate" ]
   workflow_dispatch:
+    inputs:
+      sign:
+        description: "Sign and notarize the macOS packages (release/candidate only; a devtools member approves the signing once the builds finish)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,6 +50,14 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       MARIADB_EXTENSIONS_FROM: releases
     steps:
+      # Only release/candidate may use the release-build environment that holds the signing
+      # secrets: fail now rather than after half an hour of builds.
+      - name: Check the branch
+        if: ${{ inputs.sign && github.ref != 'refs/heads/release/candidate' }}
+        run: |
+          echo "::error::sign=true needs release/candidate (the release-build environment's branch policy), not $GITHUB_REF_NAME"
+          exit 1
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -95,3 +109,188 @@ jobs:
             electron/dist/*.exe
           if-no-files-found: error
           compression-level: 0
+
+  # ==========================================================================
+  # SIGN AND NOTARIZE THE MACOS PACKAGES (only when started with sign=true)
+  #
+  # Replaces the two macOS artifacts with a signed .dmg and .zip of the same names, so Publish
+  # Release picks them up unchanged. A job of its own, after the builds, so that the signing
+  # certificate and the notary key reach this job only and never the build machines, which run
+  # npm install scripts; it installs nothing from npm itself. The work is
+  # scripts/sign-macos-app.sh, which runs the same way on a Mac. A run whose signing failed fails
+  # as a whole, so it can never be published by mistake.
+  # ==========================================================================
+  sign-macos:
+    name: Sign (macos-${{ matrix.arch }})
+    needs: build
+    if: ${{ inputs.sign }}
+    runs-on: macos-latest
+    # The signing secrets are environment secrets of release-build, the same names and values as
+    # in the MariaDB Shell and REST daemon repositories. Its required reviewers (devtools) hold
+    # this job until one of them approves it, once every platform has built; only
+    # release/candidate may use it.
+    environment: release-build
+    strategy:
+      # Both packages are signed and notarized in parallel, and a failure in one still lets the
+      # other report, so a single run shows every problem.
+      fail-fast: false
+      matrix:
+        arch: [ arm64, x64 ]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the signing script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/sign-macos-app.sh
+            packaging/macos
+          sparse-checkout-cone-mode: false
+
+      - name: Download the package
+        uses: actions/download-artifact@v4
+        with:
+          name: mariadb-shell-workbench-macos-${{ matrix.arch }}
+          path: _in
+
+      # From here to "Write the notary API key": MariaDB Shell's sign-macos.yml.
+      # A keychain of its own, created for this job and deleted at the end: the login keychain
+      # of a hosted runner is locked, and an identity left in a shared one would outlive the job.
+      - name: Import the signing certificate
+        id: keychain
+        env:
+          P12_BASE64: ${{ secrets.DEVTOOLS_APPLE_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.DEVTOOLS_APPLE_CERT_PASSWORD }}
+          IDENTITY: ${{ secrets.DEVTOOLS_APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          for v in P12_BASE64 P12_PASSWORD IDENTITY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::$v is empty: the release-build environment's DEVTOOLS_APPLE_* secrets are missing"
+              exit 1
+            fi
+          done
+
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          # No auto-lock for 6 hours, the longest a job can run.
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+          printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          # "MAC verification failed" here, with the right password, means the .p12 was exported
+          # by OpenSSL 3 with its default AES-256 encryption. Export it again with
+          # `openssl pkcs12 -export -legacy`.
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+          # Lets codesign use the key without the UI prompt a runner cannot answer.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+
+          # Prepend it to the search list, which codesign's --timestamp certificate-chain lookup
+          # relies on.
+          OLD=$(security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"$//')
+          # shellcheck disable=SC2086
+          security list-keychains -d user -s "$KEYCHAIN" $OLD
+
+          # Fails here, not halfway through signing, when the .p12 holds only the certificate
+          # without its private key, or another certificate.
+          if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -qF "\"$IDENTITY\""; then
+            echo "::error::No valid signing identity '$IDENTITY' in the imported .p12 (a certificate without its private key?)"
+            security find-identity -v -p codesigning "$KEYCHAIN"
+            exit 1
+          fi
+
+          # The Team ID is the parenthesised end of a Developer ID identity.
+          TEAM_ID=$(printf '%s' "$IDENTITY" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
+          if [ -z "$TEAM_ID" ]; then
+            echo "::error::Cannot read a Team ID from the signing identity; expected 'Developer ID Application: <name> (<TEAMID>)'"
+            exit 1
+          fi
+          echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+          echo "team_id=$TEAM_ID"   >> "$GITHUB_OUTPUT"
+
+      - name: Write the notary API key
+        id: notary
+        env:
+          KEY_BASE64: ${{ secrets.DEVTOOLS_APPLE_API_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY_BASE64" ] || { echo "::error::DEVTOOLS_APPLE_API_KEY_BASE64 is empty"; exit 1; }
+          KEY="$RUNNER_TEMP/notary-key.p8"
+          ( umask 077; printf '%s' "$KEY_BASE64" | base64 --decode > "$KEY" )
+          grep -q 'BEGIN PRIVATE KEY' "$KEY" \
+            || { echo "::error::DEVTOOLS_APPLE_API_KEY_BASE64 does not decode to a .p8 private key"; exit 1; }
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+
+      # The bundled MariaDB Shell and REST daemon must carry the same Team ID: the script checks
+      # them (EXPECT_TEAM_ID) and leaves their signatures as their releases made them.
+      - name: Sign and notarize
+        env:
+          SIGN_IDENTITY: ${{ secrets.DEVTOOLS_APPLE_SIGNING_IDENTITY }}
+          SIGN_KEYCHAIN: ${{ steps.keychain.outputs.keychain }}
+          EXPECT_TEAM_ID: ${{ steps.keychain.outputs.team_id }}
+          NOTARY_KEY_FILE: ${{ steps.notary.outputs.key }}
+          NOTARY_KEY_ID: ${{ secrets.DEVTOOLS_APPLE_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.DEVTOOLS_APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dmgs=(_in/*.dmg)
+          if [ ${#dmgs[@]} -ne 1 ]; then
+            echo "::error::expected one .dmg in mariadb-shell-workbench-macos-${{ matrix.arch }}, found ${#dmgs[@]}"
+            exit 1
+          fi
+          bash scripts/sign-macos-app.sh "${dmgs[0]}" _out
+
+      - name: Replace the package artifact with the signed one
+        uses: actions/upload-artifact@v4
+        with:
+          name: mariadb-shell-workbench-macos-${{ matrix.arch }}
+          path: |
+            _out/*.dmg
+            _out/*.zip
+          overwrite: true
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Remove the keychain and key
+        if: always()
+        env:
+          KEYCHAIN: ${{ steps.keychain.outputs.keychain }}
+        run: |
+          [ -z "$KEYCHAIN" ] || security delete-keychain "$KEYCHAIN" || true
+          rm -f "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/cert.p12"
+
+    outputs:
+      team_id: ${{ steps.keychain.outputs.team_id }}
+
+  # Written only when both macOS packages were signed, so its presence means "this run's macOS
+  # packages are signed and notarized": Publish Release refuses a run without it. Matched by
+  # name, as MariaDB Shell's marker is.
+  record-signing:
+    name: Record the signing
+    needs: sign-macos
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Write the marker
+        env:
+          TEAM_ID: ${{ needs.sign-macos.outputs.team_id }}
+        run: |
+          set -euo pipefail
+          [ -n "$TEAM_ID" ] || { echo "::error::no Team ID from the sign job"; exit 1; }
+          { echo "team_id=$TEAM_ID"; echo "artifacts=mariadb-shell-workbench-macos-arm64 mariadb-shell-workbench-macos-x64"; } | tee signed.txt
+
+      - name: Upload the marker
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-signed-${{ needs.sign-macos.outputs.team_id }}
+          path: signed.txt
+          retention-days: 90
+          if-no-files-found: error

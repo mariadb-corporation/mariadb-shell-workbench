@@ -24,6 +24,7 @@ app (`electron/`).
 | `electron/` | The same Theia app with the Electron target: the desktop app (see "Desktop app" below) |
 | `scripts/build-standalone.sh` | Builds the desktop app into `electron/dist/` (`npm run build:standalone`) |
 | `scripts/start-standalone.sh` | Builds the desktop app and starts it from the tree, unpackaged (`npm run start:standalone`) |
+| `scripts/sign-macos-app.sh`, `packaging/macos/` | Signs and notarizes the macOS app in a release build's `.dmg`, and its entitlements (see "Release builds" below) |
 | `patches/` | patch-package patches to Theia, applied by `postinstall` (see below) |
 | `plugins/` | Unpacked VS Code extensions (generated, not committed) |
 
@@ -231,8 +232,10 @@ build runs on (electron-builder); the build copies the extensions from `plugins/
   without those checkouts, such as CI. `GITHUB_TOKEN` is sent with the downloads when set.
 - Differences from the browser app: no `application.confirmExit: always` (a desktop window would ask
   at every quit), and `@theia/ffmpeg`'s install script is allowed (the Electron target needs it).
-- Not signed (no Apple Developer ID; `mac.identity` is `null`): a downloaded copy needs
-  right-click → Open, or `xattr -dr com.apple.quarantine "MariaDB Shell Workbench.app"`.
+- A local build is not signed (`mac.identity` is `null`); release builds sign and notarize the
+  macOS app in CI (Release builds, below). A downloaded unsigned copy, such as a release up to
+  26.12.0 or the packages of a run without `sign`, needs
+  `xattr -dr com.apple.quarantine "MariaDB Shell Workbench.app"`, or macOS calls it "damaged".
 - App icon: `images/mariadb-shell-workbench-icon.svg`, rendered at build time (`electron/scripts/render-icons.mjs`,
   resvg) into `electron/resources/` (not committed): `icon.png` full bleed for Linux and Windows,
   `icon-mac.png` with the art at 824 of 1024 px (Apple's icon grid) for macOS.
@@ -247,18 +250,32 @@ build runs on (electron-builder); the build copies the extensions from `plugins/
 
 ### Release builds
 
-Like MariaDB Shell's: a push to `release/candidate` runs `.github/workflows/release.yml`
-(Workbench-Release), which builds the desktop app on six runners (macOS arm64 and x64, Linux x64
-and arm64 on Ubuntu 22.04, Windows x64 and arm64) with `MARIADB_EXTENSIONS_FROM=releases` and keeps
-each platform's packages as an artifact of the run: `mariadb-shell-workbench-<version>-<os>-<arch>`
-`.dmg`/`.zip` (macOS), `.AppImage`/`.tar.gz` (Linux; the x64 AppImage says `x86_64`), `.exe`
-(Windows). A run takes about 30 minutes; the release tags of the shell, the REST daemon and both
-extensions are the ones pinned in the fetch scripts.
+Like MariaDB Shell's: `.github/workflows/release.yml` (Workbench-Release), started by hand only
+(`gh workflow run release.yml --ref release/candidate -f sign=true`, which `/release` does), builds
+the desktop app on six runners (macOS arm64 and x64, Linux x64 and arm64 on Ubuntu 22.04, Windows
+x64 and arm64) with `MARIADB_EXTENSIONS_FROM=releases` and keeps each platform's packages as an
+artifact of the run: `mariadb-shell-workbench-<version>-<os>-<arch>` `.dmg`/`.zip` (macOS),
+`.AppImage`/`.tar.gz` (Linux; the x64 AppImage says `x86_64`), `.exe` (Windows). A run takes about
+30 minutes; the release tags of the shell, the REST daemon and both extensions are the ones pinned
+in the fetch scripts.
+
+With `sign=true`, which only `release/candidate` can use, a job per macOS architecture signs the
+app with MariaDB's Developer ID and the hardened runtime (`packaging/macos/entitlements.plist`),
+has Apple notarize it, staples the ticket, and replaces the run's `.dmg` and `.zip` with signed ones
+(the `.dmg` signed, notarized and stapled too), then the run records a `macos-signed-<Team ID>`
+artifact. The job runs `scripts/sign-macos-app.sh`, which also works on a Mac with `SIGN_IDENTITY=-`
+(ad hoc, no notarization) to try it out. It waits for a `devtools` member to approve it in the
+`release-build` environment, which holds the `DEVTOOLS_APPLE_*` secrets. The bundled MariaDB Shell
+and REST daemon keep the signatures of their own releases, so they must be releases whose macOS
+packages are signed (MariaDB Shell 26.11.3, the REST daemon 26.12.0 and later): the job checks them
+and fails otherwise. The Windows installers are not signed. Without `sign`, the run builds the same
+packages unsigned and asks for no approval.
 
 `.github/workflows/publish-release.yml` (Publish Release, started by hand under Actions) turns a
 successful run (the latest on `release/candidate` unless `run_id` is given) into a GitHub release
 tagged `v<version>` (the root `package.json`'s version at that run's commit) on the commit the run
-built, with the packages and a `SHA256SUMS`; prerelease by default, as the app is unsigned.
+built, with the packages and a `SHA256SUMS`; prerelease by default. It refuses a run without the
+`macos-signed-*` artifact.
 `dry_run` checks everything and prints the notes without creating the release. The tag must exist
 first, on the commit the run built: the repository's "Create Release" ruleset lets only admins
 create `v*` tags, so an admin pushes it (`/release` does) and the workflow only checks it.
@@ -274,7 +291,7 @@ curl -fsSL https://github.com/mariadb-corporation/mariadb-shell-workbench/raw/ma
 
 It picks the package for the Mac's CPU, verifies it against the release's `SHA256SUMS`, installs it
 into `/Applications` (or `~/Applications`) and clears its extended attributes (`xattr -cr`), so that
-Gatekeeper does not refuse the unsigned app. `--pre-release` takes the newest release instead of a
+Gatekeeper does not refuse an unsigned release (up to 26.12.0). `--pre-release` takes the newest release instead of a
 pinned tag; `MARIADB_SHELL_WORKBENCH_APPDIR` installs elsewhere.
 
 ## Behind a proxy, inside a console

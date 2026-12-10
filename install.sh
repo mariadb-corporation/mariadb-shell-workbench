@@ -21,8 +21,9 @@
 #
 # Picks the package for this Mac's CPU (Apple silicon or Intel) from the release, verifies it
 # against the release's SHA256SUMS, unpacks it into /Applications (or ~/Applications when
-# /Applications is not writable), and clears its extended attributes. The app is not signed yet;
-# without the last step macOS would refuse to open it ("damaged" or "cannot be verified").
+# /Applications is not writable), and clears its extended attributes. Releases up to 26.12.0 are
+# not signed, and without the last step macOS refuses to open them ("damaged" or "cannot be
+# verified"); later ones are signed and notarized, and lose nothing by it.
 #
 # POSIX sh on purpose, as MariaDB Shell's install.sh: no arrays, no [[ ]], no local.
 #
@@ -154,7 +155,8 @@ info "Checksum OK"
 # ---------------------------------------------------------------------------
 ditto -x -k "$TMP/$ZIP" "$TMP/unpacked" || die "could not unpack $ZIP"
 [ -d "$TMP/unpacked/$APP_NAME" ] || die "$ZIP does not contain $APP_NAME"
-# Unsigned: clear the quarantine flag and every other attribute, or Gatekeeper refuses it.
+# Clear the quarantine flag and every other attribute, or Gatekeeper refuses an unsigned release
+# (up to 26.12.0). A signed one keeps its signature and stapled ticket: neither is an attribute.
 xattr -cr "$TMP/unpacked/$APP_NAME"
 
 STAGE="$APPDIR/.$APP_NAME.installing.$$"
