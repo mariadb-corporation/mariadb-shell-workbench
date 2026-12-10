@@ -3,6 +3,8 @@ name: Publish Release
 # Turns a successful Workbench-Release run (release.yml) into a GitHub release: the packages of
 # all six platforms plus SHA256SUMS, tagged on the commit that run built. Started by hand, as
 # MariaDB Shell's publish-release.yml is, so that a build can be tried before it is published.
+# Only a run started with sign=true can be published: its macOS packages are signed and
+# notarized, which its macos-signed-<Team ID> artifact records.
 
 on:
   workflow_dispatch:
@@ -16,7 +18,7 @@ on:
         type: string
         required: false
       prerelease:
-        description: "Mark as prerelease (the app is not signed yet)"
+        description: "Mark as prerelease"
         type: boolean
         default: true
       dry_run:
@@ -56,6 +58,11 @@ jobs:
           # A run that did not succeed lacks some platforms.
           CONCLUSION=$(gh run view "$RUN_ID" -R "$REPO" --json conclusion --jq .conclusion)
           [ "$CONCLUSION" = success ] || { echo "Run $RUN_ID concluded '$CONCLUSION'; refusing to publish." >&2; exit 1; }
+          # Unsigned macOS packages would not open ("damaged"): only a run that signed them.
+          SIGNED=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | startswith("macos-signed-")) | .name' | head -n 1)
+          [ -n "$SIGNED" ] || { echo "Run $RUN_ID did not sign its macOS packages (no macos-signed-* artifact): publish a run of release.yml started on release/candidate with sign=true." >&2; exit 1; }
+          echo "macOS packages signed and notarized ($SIGNED)"
           SHA=$(gh run view "$RUN_ID" -R "$REPO" --json headSha --jq .headSha)
           VERSION=$(gh api "repos/$REPO/contents/package.json?ref=$SHA" --jq .content | base64 -d | jq -r .version)
           echo "Run $RUN_ID, commit $SHA, version $VERSION"
@@ -106,9 +113,9 @@ jobs:
           curl -fsSL https://github.com/$REPO/raw/main/install.sh | MARIADB_SHELL_WORKBENCH_TAG=$TAG bash
           \`\`\`
 
-          Picks the package for your Mac (Apple silicon or Intel), verifies its checksum, installs
-          the app into \`/Applications\` (or \`~/Applications\`) and clears its quarantine flag, so
-          that macOS opens it although it is not signed yet.
+          Picks the package for your Mac (Apple silicon or Intel), verifies its checksum and
+          installs the app into \`/Applications\` (or \`~/Applications\`). Or download the \`.dmg\`
+          below and drag the app into Applications.
 
           ### Linux and Windows
 
@@ -125,9 +132,9 @@ jobs:
           | Windows x64 | \`mariadb-shell-workbench-$VERSION-win-x64.exe\` |
           | Windows arm64 | \`mariadb-shell-workbench-$VERSION-win-arm64.exe\` |
 
-          The app is not signed. On macOS, the installer above takes care of that; after a manual
-          download, run \`xattr -cr \"/Applications/MariaDB Shell Workbench.app\"\` before the first
-          start. On Windows, choose \"More info\" → \"Run anyway\" in SmartScreen.
+          The macOS packages are signed with MariaDB's Developer ID and notarized by Apple. The
+          Windows installers are not signed yet: choose \"More info\" → \"Run anyway\" in
+          SmartScreen.
 
           To check a download against SHA256SUMS: \`shasum -a 256 -c SHA256SUMS --ignore-missing\`
           (macOS), \`sha256sum -c SHA256SUMS --ignore-missing\` (Linux).

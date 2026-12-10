@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements of the desktop app's executables (the app, its Electron helpers and the other
+  executables in it), signed with the hardened runtime by scripts/sign-macos-app.sh. The same
+  three electron-builder gives an Electron app by default:
+
+  - allow-jit, allow-unsigned-executable-memory: V8 compiles JavaScript into executable memory.
+  - disable-library-validation: the extension host loads native modules (.node) that extensions
+    install at run time, signed by other teams or ad hoc.
+
+  The bundled MariaDB Shell and REST daemon (Contents/Resources/app/bundle/) keep the signatures
+  and entitlements of their own releases and are not signed with these.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+  </dict>
+</plist>

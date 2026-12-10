@@ -1,5 +1,5 @@
 ---
-description: Cut a release of the desktop app, suggesting its next YY.MM.x version and moving the bundled MariaDB Shell extension, MariaDB Shell Agent, MariaDB Shell and mariadb-restd to newer releases where there are any, show the version grid for approval, PR it, push it to release/candidate, wait for the six-platform build, and publish it as a GitHub pre-release. Usage: /release [version|-] [extension|-] [agent|-] [shell|-] [restd|-]
+description: Cut a release of the desktop app, suggesting its next YY.MM.x version and moving the bundled MariaDB Shell extension, MariaDB Shell Agent, MariaDB Shell and mariadb-restd to newer releases where there are any, show the version grid for approval, PR it, push it to release/candidate, start the six-platform build with the macOS packages signed, approve the signing, and publish it as a GitHub pre-release. Usage: /release [version|-] [extension|-] [agent|-] [shell|-] [restd|-]
 ---
 
 # Release Command
@@ -36,10 +36,14 @@ Every version is a bare `MAJOR.MINOR.PATCH` such as `26.11.0`. Strip a
 leading `v` if one was given and say so. The app's version is bare in
 `package.json`; the pins and the git tag carry the `v` (`'v26.11.1'`).
 
-**Every release is a GitHub pre-release.** The app is not signed yet, so no
-release is marked stable or "Latest", whatever the user's wording suggests.
-If the user asks for a stable release, stop and say that it needs signed
-packages first.
+**Every release is a GitHub pre-release.** No release is marked stable or
+"Latest", whatever the user's wording suggests, although the macOS packages
+are signed and notarized. If the user asks for a stable release, stop and say
+that the project releases pre-releases only, and ask them to confirm a change
+of that decision first.
+
+**Every release is signed.** The build is always started with `sign=true`, and
+Publish Release refuses a run that did not sign its macOS packages.
 
 **The pins are exact.** Unlike a floor, a pin is the very release that goes
 into the package, on all six platforms. CI builds with these defaults; the
@@ -47,9 +51,11 @@ environment variables only override them for a one-off build.
 
 Read `.claude/PROJECT_CONTEXT.md` and the README's "Desktop app" and
 "Release builds" sections before starting. The two workflows are
-`.github/workflows/release.yml` (Workbench-Release: builds the six platforms
-on every push to `release/candidate`) and `.github/workflows/publish-release.yml`
-(Publish Release: turns a successful run into a GitHub release).
+`.github/workflows/release.yml` (Workbench-Release: started by hand, builds
+the six platforms and, with `sign=true`, signs and notarizes the macOS
+packages in a job that waits for a `devtools` member's approval in the
+`release-build` environment) and `.github/workflows/publish-release.yml`
+(Publish Release: turns a successful signed run into a GitHub release).
 
 The remote is `origin` = `mariadb-corporation/mariadb-shell-workbench`. Check
 `git remote -v`. If it is missing, stop and report it.
@@ -109,6 +115,11 @@ for `<repo>` = `vscode-extension`, `mariadb-shell-agent`, `mariadb-shell` and
 - **One given:** not in the list → stop. Below the current pin → stop and
   ask: going back is not a normal release step. Equal → nothing to move. A
   higher one exists → say so and ask.
+- **The shell and daemon must be signed releases.** The app bundles them as
+  their releases ship them, and the signing job fails on a macOS binary that
+  is not signed with the app's Team ID. The first signed releases are MariaDB
+  Shell 26.11.3 and the REST daemon 26.12.0: a pin below them → stop. A newer
+  release can still have been built without signing; step 4 checks that.
 
 **The assets.** Whichever release each pin ends up at, check that it carries
 what the build downloads, or a platform's build fails after 20 minutes:
@@ -206,7 +217,14 @@ On this machine, check that what CI will download unpacks:
 node scripts/fetch-bundled-tools.mjs
 electron/bundle/mariadb-shell/bin/mariadb-shell --version     # must name the shell pin
 electron/bundle/mariadb-restd/bin/mariadb-restd --version     # must name the daemon pin
+codesign -dv electron/bundle/mariadb-shell/bin/mariadb-shell 2>&1 | grep TeamIdentifier
+codesign -dv electron/bundle/mariadb-restd/bin/mariadb-restd 2>&1 | grep TeamIdentifier
 ```
+
+Both must say `TeamIdentifier=JL58AX8CST`. `not set` means a release built
+without signing: stop and report it, as the signing job would fail on it after
+the builds. This checks this Mac's platform only; the signing job checks both
+macOS architectures.
 
 For the two extensions, download the `.vsix` files only, with
 `releaseAsset()` from `scripts/release-download.mjs`
@@ -229,15 +247,16 @@ gh pr create --repo mariadb-corporation/mariadb-shell-workbench --base main --he
 The title names what moves (for example "Release 26.11.1: MariaDB Shell
 26.11.2 and the 26.11.1 extensions"). The body carries the grid of step 2,
 the asset and cross-check results, the local check of step 4, and a test
-plan: the push to `release/candidate`, the six-platform build and the
-pre-release. It ends with the PR attribution line.
+plan: the push to `release/candidate`, the six-platform build with the macOS
+packages signed and notarized, and the pre-release. It ends with the PR
+attribution line.
 
 Then **stop and ask the user to review and merge the PR**, giving its URL.
 Do not merge it yourself. When the user says it is merged, confirm with
 `gh pr view <N> --json state,mergeCommit,headRefOid` that `state` is
 `MERGED`, and note the merge commit.
 
-## 6. Push to release/candidate and wait for the build
+## 6. Push to release/candidate, start the signed build and approve it
 
 ```bash
 git switch main && git pull --ff-only origin main
@@ -256,26 +275,67 @@ stop and report it. Never force-push it.
 git push origin HEAD:refs/heads/release/candidate
 ```
 
-Find the run the push started (it can take a minute to appear):
+The push starts nothing. Start the build on `release/candidate`, always with
+the macOS packages signed:
 
 ```bash
-gh run list --workflow release.yml --branch release/candidate --commit <merge-sha> --json databaseId,status,url
+gh workflow run release.yml --ref release/candidate -f sign=true
 ```
 
-Give the user its URL, then wait for it in the background (about 25
-minutes), not by polling:
+Find its run (it can take a minute to appear):
 
 ```bash
-gh run watch <run-id> --exit-status --interval 60 > /dev/null
+gh run list --workflow release.yml --branch release/candidate --event workflow_dispatch --commit <merge-sha> --json databaseId,status,url
 ```
 
-When it ends, report each platform's result
-(`gh run view <run-id> --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"'`).
-If a job failed, show the end of its log (`gh run view <run-id> --log-failed | tail -80`)
-and stop. A download that GitHub dropped (`fetch failed`, `other side closed`)
+Give the user its URL. The run stops once, when every platform has built:
+its two `Sign (macos-…)` jobs wait in the `release-build` environment until a
+member of the `devtools` team approves them (one approval covers both). This
+approves them as the `gh` user when they may, with `/release` as the comment,
+and waits for the run to end. Run it in the background (about 35 minutes,
+signing and notarization included), not by polling yourself:
+
+```bash
+REPO=mariadb-corporation/mariadb-shell-workbench RUN=<run-id>
+told=0
+while [ "$(gh run view "$RUN" -R "$REPO" --json status --jq .status)" != completed ]; do
+  pending=$(gh api "repos/$REPO/actions/runs/$RUN/pending_deployments")
+  ids=$(jq -c '[.[] | select(.current_user_can_approve) | .environment.id]' <<< "$pending")
+  if [ "$ids" != "[]" ]; then
+    jq -n --argjson ids "$ids" '{environment_ids: $ids, state: "approved", comment: "/release"}' |
+      gh api -X POST "repos/$REPO/actions/runs/$RUN/pending_deployments" --input - > /dev/null &&
+      echo "approved the signing at $(date +%H:%M)"
+  elif [ "$(jq length <<< "$pending")" -gt 0 ] && [ "$told" = 0 ]; then
+    echo "the signing waits for a reviewer the gh user is not: $(jq -r '[.[].reviewers[].reviewer | .login // .slug] | unique | join(", ")' <<< "$pending")"
+    told=1
+  fi
+  sleep 60
+done
+gh run view "$RUN" -R "$REPO" --json conclusion --jq .conclusion
+```
+
+If it says the signing waits for a reviewer, the `gh` user is not in
+`devtools`: tell the user who can approve it, with the run's URL. The loop
+keeps waiting; a run left unapproved for 30 days fails.
+
+When it ends, report each job's result
+(`gh run view <run-id> --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"'`):
+six builds, two `Sign (macos-…)` and `Record the signing`. If a job failed,
+show the end of its log (`gh run view <run-id> --log-failed | tail -80`) and
+stop. A download that GitHub dropped (`fetch failed`, `other side closed`)
 after all four attempts may be rerun once with `gh run rerun <run-id> --failed`,
-after asking. Anything else needs a fix through a new PR; then the release
-starts again at step 3 with the same version.
+after asking; so may a notarization that Apple's service did not answer in
+time. A notarization that Apple rejected prints its log: report the issues it
+names. Anything else needs a fix through a new PR; then the release starts
+again at step 3 with the same version.
+
+The run must carry the signing marker, which Publish Release requires:
+
+```bash
+gh api repos/mariadb-corporation/mariadb-shell-workbench/actions/runs/<run-id>/artifacts --jq '.artifacts[].name' | grep '^macos-signed-'
+```
+
+It must print `macos-signed-JL58AX8CST`.
 
 ## 7. Publish the pre-release
 
@@ -297,8 +357,9 @@ Push only this tag: never `git push --tags`, which would publish the local
 the repository: stop and report it. A tag pushed by mistake can only be
 deleted by an admin, too.
 
-Then a dry run, which checks that the tag is on the build's commit, that all
-six platforms are in the run, and prints the release notes:
+Then a dry run, which checks that the tag is on the build's commit, that the
+run signed its macOS packages, that all six platforms are in the run, and
+prints the release notes:
 
 ```bash
 gh workflow run publish-release.yml -f run_id=<run-id> -f tag=v<version> -f prerelease=true -f dry_run=true
@@ -338,9 +399,15 @@ gh release view v<version> --json isPrerelease,isDraft,tagName,targetCommitish,a
   `win-x64.exe` and `win-arm64.exe`.
 - `gh release list --limit 5` must not show `v<version>` as `Latest`.
 - The macOS installer must find and verify the new release; this downloads
-  the package (about 400 MB) into the scratchpad, not into `/Applications`:
+  the package (about 450 MB) into the scratchpad, not into `/Applications`:
   `MARIADB_SHELL_WORKBENCH_TAG=v<version> MARIADB_SHELL_WORKBENCH_APPDIR=<scratch>/apps ./install.sh`
-  must end with `Installed`. Remove `<scratch>/apps` afterwards.
+  must end with `Installed`.
+- The installed app must be the signed one, which Gatekeeper accepts with
+  the stapled ticket alone:
+  `spctl --assess --type execute -vv "<scratch>/apps/MariaDB Shell Workbench.app"`
+  must say `accepted` and `source=Notarized Developer ID`, and
+  `xcrun stapler validate "<scratch>/apps/MariaDB Shell Workbench.app"` must
+  succeed. Remove `<scratch>/apps` afterwards.
 
 Anything else → report it and stop.
 
@@ -351,12 +418,13 @@ remote head matches the PR's `headRefOid`. Then tell the user the release is
 published, with:
 
 - the merged PR and its merge commit;
-- the build run and the time it took;
+- the build run and the time it took, and who approved its signing;
 - the release URL, its tag, and that it is a pre-release;
 - the final grid: the app's version and each bundled component, with what
   moved;
-- what was not tested: the packages are unsigned and have not been installed
-  on any platform by this command; suggest which ones to try first;
+- what was not tested: the macOS app was checked with Gatekeeper but not
+  opened, the Windows installers are unsigned, and no package was started on
+  any platform by this command; suggest which ones to try first;
 - anything that did not go as expected.
 
 If the release taught something that stays true, such as a step that has to

@@ -22,13 +22,17 @@
   forks the backend, so `process.env` is wrapped in a `Proxy` that re-prepends the bundle folders
   on every PATH write. `MARIADB_SHELL_WORKBENCH_BUNDLED_TOOLS=0` turns it off. Nothing is installed
   into the user's home. The REST daemon has no Windows arm64 build; that package is built without it.
-- **Release builds as MariaDB Shell's:** a push to `release/candidate` builds six platforms
-  (`.github/workflows/release.yml`); Publish Release (`publish-release.yml`, by hand) turns a
-  successful run into a GitHub pre-release with `SHA256SUMS`. CI takes both extensions from their
+- **Release builds as MariaDB Shell's:** `.github/workflows/release.yml`, started by hand on
+  `release/candidate` with `sign=true`, builds six platforms; its sign-macos job (environment
+  `release-build`: `devtools` approves, only `release/candidate`, the `DEVTOOLS_APPLE_*` secrets
+  shared with the shell and REST daemon repositories) signs and notarizes the macOS `.dmg` and
+  `.zip` and records `macos-signed-<Team ID>`. Publish Release (`publish-release.yml`, by hand)
+  turns a successful signed run into a GitHub pre-release with `SHA256SUMS`. CI takes both extensions from their
   GitHub releases (`MARIADB_EXTENSIONS_FROM=releases`, tags pinned in `scripts/fetch-extensions.mjs`);
   every pin is exact, and `/release` (`.claude/commands/release.md`) checks them against the
   published releases and the extension's `MINIMUM_SHELL_VERSION` / `MINIMUM_RESTD_VERSION`. Every
-  release is a pre-release while the app is unsigned. `install.sh` installs a release on macOS.
+  release is a pre-release, signed or not (decided 2026-12-10). The Windows installers are not
+  signed. `install.sh` installs a release on macOS.
 - **One webview origin:** `THEIA_WEBVIEW_EXTERNAL_ENDPOINT=webview.{{hostname}}` instead of Theia's
   default `{{uuid}}.webview.{{hostname}}`, to avoid a wildcard DNS name and certificate. All webviews
   share an origin; acceptable with only the MariaDB and built-in extensions. Theia's warning about it is

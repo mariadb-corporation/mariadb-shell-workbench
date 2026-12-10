@@ -45,7 +45,9 @@ Read this index first, then only the files the task touches. Current state and n
 - Desktop app: built in CI for macOS arm64/x64, Linux x64/arm64 and Windows x64/arm64 and published
   as GitHub pre-releases (`gh release list`). A local macOS arm64 build starts with the bundled
   shell and daemon first on the backend's PATH. On macOS, `install.sh` installs a release into
-  `/Applications` and the unsigned app opens from there without a Gatekeeper prompt. On macOS arm64
+  `/Applications` and the unsigned app opens from there without a Gatekeeper prompt. Release
+  builds sign and notarize the macOS app (`sign=true`, `scripts/sign-macos-app.sh`); the script
+  has only run ad hoc on a Mac so far, not yet with the Developer ID in CI. On macOS arm64
   the MariaDB views and MariaDB Shell Agent work in it, and the agent installs its dev plugin. The
   Linux and Windows packages have never been installed.
 - Open: switching the OS between light and dark while the IDE is open takes effect on the next reload.
@@ -79,6 +81,7 @@ Read this index first, then only the files the task touches. Current state and n
    idle time); size the server for the expected users.
 7. Desktop app: install and start the Linux and Windows packages and try the MariaDB views and
    MariaDB Shell Agent there; an installer
-   for Linux and Windows next to `install.sh`; sign and notarize for macOS (needs an Apple Developer ID) and sign for Windows, after which releases need not be
-   pre-releases; consider asar with the native modules and `plugins/` unpacked.
+   for Linux and Windows next to `install.sh`; the first signed release run (approve its signing,
+   then open the downloaded `.dmg`'s app on a Mac with no prompt); sign for Windows (releases stay
+   pre-releases either way); consider asar with the native modules and `plugins/` unpacked.
 8. Run `deploy/Raspberry-Pi-OS/` once on a fresh Raspberry Pi OS image.

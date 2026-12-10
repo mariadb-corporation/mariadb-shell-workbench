@@ -94,6 +94,14 @@
   Git Bash's GNU tar reads neither `.zip` nor `C:\` paths; the fetch script calls
   `%SystemRoot%\System32\tar.exe` (bsdtar). Ubuntu 22.04 runners keep the Linux packages on glibc
   2.35, near the bundled shell's 2.34.
+- **macOS signing is not electron-builder's (26.0.12):** with `--prepackaged` it packs an app into
+  `.dmg`/`.zip` without signing it (it signs a non-App Store app only while packing); when it finds
+  no identity it warns and goes on unsigned unless `forceCodeSigning`; `mac.identity` must not carry
+  the `Developer ID Application:` prefix; and its signer (`@electron/osx-sign`) signs every file
+  `isbinaryfile` flags, which here means thousands of the bundled shell's `.pyc` files, each into
+  extended attributes with a timestamp request. Hence `scripts/sign-macos-app.sh` on the built
+  `.dmg`. Rewriting the `.dmg` leaves the old app's blocks in the image's free space: the signed
+  arm64 `.dmg` is about 60 MB larger.
 - **Release tags can only be created by admins** (ruleset "Create Release" on `refs/tags/v*`:
   creation, update, deletion): Publish Release's token gets `Cannot create ref due to creations
   being restricted`, so the annotated tag is pushed from an admin account first. Never `git push
