@@ -98,6 +98,20 @@ jobs:
       - name: List the packages
         run: ls -la electron/dist
 
+      # The app claims macOS 15 (mac.minimumSystemVersion in electron/package.json); fail the
+      # build when anything inside, above all the bundled MariaDB Shell and REST daemon, needs a
+      # newer one. electron-builder leaves the unpacked app in mac/ (x64) or mac-arm64/.
+      - name: Check the minimum macOS
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          apps=(electron/dist/mac*/*.app)
+          if [ ${#apps[@]} -ne 1 ] || [ ! -d "${apps[0]}" ]; then
+            echo "::error::expected one unpacked .app under electron/dist/mac*/, found: ${apps[*]}"
+            exit 1
+          fi
+          scripts/check-macos-minimum.sh "${apps[0]}"
+
       - uses: actions/upload-artifact@v4
         with:
           name: mariadb-shell-workbench-${{ matrix.os }}-${{ matrix.arch }}

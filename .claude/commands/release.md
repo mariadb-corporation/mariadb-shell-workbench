@@ -25,6 +25,11 @@ Split that string on whitespace. The positions are:
    `scripts/fetch-bundled-tools.mjs`, the mariadb-corporation/rest-daemon
    release unpacked into `bundle/mariadb-restd`.
 
+The release build fails "Check the minimum macOS" when a pinned shell or daemon
+asks for a macOS newer than the app's `mac.minimumSystemVersion` (15.0): the
+first such releases are MariaDB Shell 26.12.1 and the REST daemon release after
+26.12.0. Older pins only suit a build that is not released.
+
 All five are optional, so a bare `/release` works. A `-` in a position means
 "not given", so a later position can be given without an earlier one
 (`/release - - - 26.11.3`). What is not given is suggested in step 2: the
