@@ -224,8 +224,12 @@ build runs on (electron-builder); the build copies the extensions from `plugins/
   packaged app puts their `bin/` folders first on the `PATH`, where the extension looks for the shell
   and the shell for `mariadb-restd`. From the checkout (`start:standalone`, `npm start`) the `PATH` is
   left alone, so development builds on it are used; `MARIADB_SHELL_WORKBENCH_BUNDLED_TOOLS=0` does the
-  same for a packaged app. The bundled shell sets the app's minimum OS: macOS 26 on Apple silicon,
-  macOS 15 on Intel, glibc 2.34 on Linux. The REST daemon has no Windows arm64 build.
+  same for a packaged app. The bundled tools set the app's minimum OS: glibc 2.34 on Linux, and on
+  macOS the two latest releases, macOS 15 and later on Apple silicon and Intel, which is the app's
+  `mac.minimumSystemVersion` (`electron/package.json`). The release build checks that nothing in the
+  app asks for a newer macOS (`scripts/check-macos-minimum.sh`), so it needs MariaDB Shell 26.12.1
+  and a REST daemon release from after 26.12.0, the first built for macOS 15 on Apple silicon. The
+  REST daemon has no Windows arm64 build.
 - `MARIADB_EXTENSIONS_FROM=releases npm run build:standalone` takes the two MariaDB extensions from
   their GitHub releases instead of `../vscode-extension` and `../mariadb-shell-agent`
   (`scripts/fetch-extensions.mjs`; `MARIADB_EXTENSION_TAG`, `MARIADB_SHELL_AGENT_TAG`), for builds
