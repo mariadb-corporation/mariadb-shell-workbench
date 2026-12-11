@@ -36,6 +36,9 @@ set -euo pipefail
 
 APP="${1:?usage: $0 <App.app>}"
 [ -d "$APP/Contents" ] || { echo "not an app bundle: $APP" >&2; exit 2; }
+# Absolute: otool reads each binary through a symlink in a temporary directory
+# (see below), where a relative target would not resolve.
+APP="$(cd "$APP" && pwd -P)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 MIN="$(node -p "require('$SCRIPT_DIR/../electron/package.json').build.mac.minimumSystemVersion || ''")"
