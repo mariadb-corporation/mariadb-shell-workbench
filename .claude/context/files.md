@@ -58,6 +58,11 @@
   signs the app inside a build's `.dmg` inside-out (hardened runtime; `app/bundle/` left as its
   releases signed it, but checked), notarizes and staples it, rewrites the `.dmg` (layout kept)
   and the `.zip`, signs and notarizes the `.dmg`. `SIGN_IDENTITY=-` runs it ad hoc on a Mac.
+- `.github/actions/sign-windows-files/` → release.yml's sign-windows-app and
+  sign-windows-installer jobs: signs, through Azure Artifact Signing, every Windows PE file under
+  a directory (`.exe`, `.dll`, `.pyd`, `.node` with an MZ header) that is not validly signed yet,
+  fails on unsigned files under `bundled` (`resources/app/bundle`), and checks every signature.
+  MariaDB Shell's sign-windows.yml steps, as a composite action shared by the two jobs.
 - `install.sh` → macOS installer for a release (`MARIADB_SHELL_WORKBENCH_TAG` or `--pre-release`):
   the `.zip` for the CPU, checked against `SHA256SUMS`, swapped into `/Applications` (or
   `~/Applications`), `xattr -cr` so Gatekeeper accepts the unsigned releases (up to 26.12.0;

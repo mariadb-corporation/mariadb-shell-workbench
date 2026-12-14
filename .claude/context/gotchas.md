@@ -102,6 +102,15 @@
   extended attributes with a timestamp request. Hence `scripts/sign-macos-app.sh` on the built
   `.dmg`. Rewriting the `.dmg` leaves the old app's blocks in the image's free space: the signed
   arm64 `.dmg` is about 60 MB larger.
+- **Windows signing is not electron-builder's either (26.0.12):** its `win.azureSignOptions`
+  authenticates only with a client secret, a certificate or a username (EnvironmentCredential),
+  not with GitHub OIDC, and signing while packing would put the signing identity in the job that
+  runs npm. Hence the split: `--dir`, sign, `--prepackaged`, sign the installer. The NSIS step
+  writes into the prepackaged app: it copies `resources/elevate.exe` in (unsigned) unless
+  `nsis.packElevateHelper` is `false`, and it makes the uninstaller itself (`__uninstaller-*.exe`,
+  embedded in the installer), which is therefore unsigned. node-pty ships its darwin and linux
+  `pty.node` builds in the Windows app too: not PE files, so the signing skips any file without an
+  MZ header.
 - **Release tags can only be created by admins** (ruleset "Create Release" on `refs/tags/v*`:
   creation, update, deletion): Publish Release's token gets `Cannot create ref due to creations
   being restricted`, so the annotated tag is pushed from an admin account first. Never `git push

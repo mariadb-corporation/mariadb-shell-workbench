@@ -1,0 +1,184 @@
+name: Sign Windows files
+description: >-
+  Authenticode-signs every Windows PE file under a directory that is not validly signed yet,
+  through Azure Artifact Signing, and checks every signature afterwards.
+
+# Used by the sign-windows-app and sign-windows-installer jobs of release.yml, which run in the
+# code-signing environment: Azure trusts GitHub OIDC tokens only from jobs in that environment of
+# this repository (the federated credential's subject), and the environment holds the IDs and
+# settings this action takes as inputs (a composite action cannot read secrets or vars itself).
+# The steps are MariaDB Shell's sign-windows.yml, plus what the workbench needs:
+# - .node files (native Node modules) are signed too, but only when they are Windows PE files:
+#   node-pty ships its macOS and Linux builds in the Windows app as well, and those cannot carry
+#   an Authenticode signature.
+# - Files under `bundled` (the MariaDB Shell and REST daemon releases) are not signed here: they
+#   keep the signatures of their own releases, as on macOS, and must already be validly signed by
+#   the publisher or by Microsoft.
+#
+# The job grants `id-token: write`. While the profile is a Public Trust Test one, the signatures
+# chain to a root no machine trusts and the publisher reads "<publisher>(TEST ONLY)"; the check
+# here accepts that, so the login and the signing can be proven before the real profile is used.
+
+inputs:
+  path:
+    description: Directory whose PE files to sign
+    required: true
+  bundled:
+    description: >-
+      Path, relative to `path`, of bundled files that must already be signed (empty for none)
+    default: ""
+  client-id:
+    required: true
+  tenant-id:
+    required: true
+  subscription-id:
+    required: true
+  endpoint:
+    required: true
+  account:
+    required: true
+  profile:
+    required: true
+  subject:
+    description: The real profile's certificate subject, "CN=<publisher>, O=<publisher>, ..."
+    required: true
+
+outputs:
+  publisher:
+    description: The publisher (the subject's CN) the signatures carry
+    value: ${{ steps.settings.outputs.publisher }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check settings
+      id: settings
+      shell: pwsh
+      env:
+        CLIENT_ID: ${{ inputs.client-id }}
+        TENANT_ID: ${{ inputs.tenant-id }}
+        SUBSCRIPTION_ID: ${{ inputs.subscription-id }}
+        ENDPOINT: ${{ inputs.endpoint }}
+        ACCOUNT: ${{ inputs.account }}
+        PROFILE: ${{ inputs.profile }}
+        SUBJECT: ${{ inputs.subject }}
+      run: |
+        $missing = 'CLIENT_ID','TENANT_ID','SUBSCRIPTION_ID','ENDPOINT','ACCOUNT','PROFILE','SUBJECT' |
+          Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
+        if ($missing) {
+          "::error::Empty: $($missing -join ', '). The code-signing environment's AZURE_* secrets and SIGNING_* variables are missing."
+          exit 1
+        }
+        # The publisher is the subject's CN. It contains a comma ("MariaDB USA, Inc."), so it is
+        # everything up to the ", O=" that follows it.
+        if ($env:SUBJECT -notmatch '^CN="?(.+?)"?, O=') {
+          "::error::SIGNING_SUBJECT is '$env:SUBJECT'; expected 'CN=<publisher>, O=<publisher>, ...'"
+          exit 1
+        }
+        "publisher=$($Matches[1])" >> $env:GITHUB_OUTPUT
+        "Profile:   $env:PROFILE"
+        "Publisher: $($Matches[1])"
+
+    # Every Windows PE file (an MZ header) among the .exe, .dll, .pyd and .node files, regular files
+    # only. The bundled files are checked rather than listed; of the others, those without a valid
+    # signature already are listed (Electron's Microsoft-signed DLLs keep their signatures). The
+    # catalog's paths are relative to the catalog itself, which is what the signing action reads.
+    - name: List files to sign
+      id: list
+      shell: pwsh
+      env:
+        ROOT: ${{ inputs.path }}
+        BUNDLED: ${{ inputs.bundled }}
+        PUBLISHER: ${{ steps.settings.outputs.publisher }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $root = (Resolve-Path $env:ROOT).Path
+        $bundled = if ($env:BUNDLED) { (Join-Path $root $env:BUNDLED).TrimEnd('\') + '\' } else { $null }
+        function Test-PE($file) {
+          $s = [IO.File]::OpenRead($file)
+          try { return $s.ReadByte() -eq 0x4D -and $s.ReadByte() -eq 0x5A } finally { $s.Dispose() }
+        }
+        $pe = @(Get-ChildItem $root -Recurse -File -Include *.exe,*.dll,*.pyd,*.node |
+          Where-Object { -not $_.LinkType -and (Test-PE $_.FullName) })
+        $todo = @(); $bad = @(); $kept = 0
+        foreach ($f in $pe) {
+          $s = Get-AuthenticodeSignature $f.FullName
+          $cn = if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName', $false) } else { '' }
+          $valid = $s.Status -eq 'Valid' -and ($cn -like 'Microsoft *' -or $cn -eq $env:PUBLISHER)
+          if ($bundled -and $f.FullName.StartsWith($bundled, [StringComparison]::OrdinalIgnoreCase)) {
+            if (-not $valid) { $bad += "$($f.FullName.Substring($root.Length + 1))`t$($s.Status)`t$(if ($cn) { $cn } else { 'unsigned' })" }
+          } elseif ($s.Status -eq 'Valid') {
+            $kept++
+          } else {
+            $todo += $f
+          }
+        }
+        if ($bad) {
+          "::error::$($bad.Count) bundled PE files are not signed by $env:PUBLISHER or Microsoft (path, status, signer). Bundle MariaDB Shell and REST daemon releases whose Windows packages are signed."
+          $bad | Select-Object -First 30
+          exit 1
+        }
+        # Written even when empty (a pipeline into Set-Content with nothing in it writes no file),
+        # since the check below reads it.
+        [IO.File]::WriteAllLines("$root\sign-list.txt", [string[]]@($todo | ForEach-Object { $_.FullName.Substring($root.Length + 1) }))
+        "$($pe.Count) PE files: $($todo.Count) to sign, $kept signed already, $($pe.Count - $todo.Count - $kept) bundled and signed by their releases"
+        "count=$($todo.Count)" >> $env:GITHUB_OUTPUT
+        "catalog=$root\sign-list.txt" >> $env:GITHUB_OUTPUT
+
+    - name: Azure login
+      if: ${{ steps.list.outputs.count != '0' }}
+      uses: azure/login@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        subscription-id: ${{ inputs.subscription-id }}
+
+    # Every signature is timestamped: the certificates are valid for three days, and the timestamp
+    # is what keeps a signature valid after that.
+    - name: Sign
+      if: ${{ steps.list.outputs.count != '0' }}
+      uses: azure/artifact-signing-action@v2
+      with:
+        endpoint: ${{ inputs.endpoint }}
+        signing-account-name: ${{ inputs.account }}
+        certificate-profile-name: ${{ inputs.profile }}
+        # Relative to the workspace, as in MariaDB Shell's workflow.
+        files-catalog: ${{ inputs.path }}/sign-list.txt
+        file-digest: SHA256
+        timestamp-rfc3161: http://timestamp.acs.microsoft.com
+        timestamp-digest: SHA256
+
+    # Every file listed now carries our timestamped signature. A test profile's signatures chain
+    # to an untrusted root and name "<publisher>(TEST ONLY)"; they are accepted here, and only here.
+    - name: Check signatures
+      shell: pwsh
+      env:
+        ROOT: ${{ inputs.path }}
+        PUBLISHER: ${{ steps.settings.outputs.publisher }}
+        CATALOG: ${{ steps.list.outputs.catalog }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $root = (Resolve-Path $env:ROOT).Path
+        $bad = @(); $count = @{}; $shown = $false
+        foreach ($rel in Get-Content $env:CATALOG | Where-Object { $_ }) {
+          $s = Get-AuthenticodeSignature (Join-Path $root $rel)
+          $cn = if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName', $false) } else { '' }
+          if (-not $shown -and $s.SignerCertificate) {
+            "Signer subject: $($s.SignerCertificate.Subject)"
+            "Timestamped by: $(if ($s.TimeStamperCertificate) { $s.TimeStamperCertificate.Subject } else { 'NONE' })"
+            $shown = $true
+          }
+          $test = $cn.Replace(' ', '') -eq "$env:PUBLISHER(TESTONLY)".Replace(' ', '')
+          $ok = ($cn -eq $env:PUBLISHER -and $s.Status -eq 'Valid') -or
+                ($test -and $s.Status -in 'Valid','NotTrusted','UnknownError')
+          if (-not $ok) { $bad += "$rel`t$($s.Status)`t$(if ($cn) { $cn } else { 'unsigned' })" }
+          elseif (-not $s.TimeStamperCertificate) { $bad += "$rel`tno timestamp`t$cn" }
+          else { $count["$cn ($($s.Status))"]++ }
+        }
+        $count.GetEnumerator() | Sort-Object Name | ForEach-Object { "{0,5}  {1}" -f $_.Value, $_.Name }
+        Remove-Item $env:CATALOG
+        if ($bad) {
+          "::error::$($bad.Count) files are not signed as expected (path, status, signer):"
+          $bad | Select-Object -First 30
+          exit 1
+        }

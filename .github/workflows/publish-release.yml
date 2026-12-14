@@ -4,7 +4,8 @@ name: Publish Release
 # all six platforms plus SHA256SUMS, tagged on the commit that run built. Started by hand, as
 # MariaDB Shell's publish-release.yml is, so that a build can be tried before it is published.
 # Only a run started with sign=true can be published: its macOS packages are signed and
-# notarized, which its macos-signed-<Team ID> artifact records.
+# notarized and its Windows installers signed, which its macos-signed-<Team ID> and
+# windows-signed artifacts record.
 
 on:
   workflow_dispatch:
@@ -63,6 +64,11 @@ jobs:
             --jq '.artifacts[] | select(.name | startswith("macos-signed-")) | .name' | head -n 1)
           [ -n "$SIGNED" ] || { echo "Run $RUN_ID did not sign its macOS packages (no macos-signed-* artifact): publish a run of release.yml started on release/candidate with sign=true." >&2; exit 1; }
           echo "macOS packages signed and notarized ($SIGNED)"
+          # Likewise the Windows installers (SmartScreen blocks an unsigned one by default).
+          gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name' \
+            | grep -qx windows-signed \
+            || { echo "Run $RUN_ID did not sign its Windows installers (no windows-signed artifact): publish a run of release.yml started on release/candidate with sign=true." >&2; exit 1; }
+          echo "Windows installers signed"
           SHA=$(gh run view "$RUN_ID" -R "$REPO" --json headSha --jq .headSha)
           VERSION=$(gh api "repos/$REPO/contents/package.json?ref=$SHA" --jq .content | base64 -d | jq -r .version)
           echo "Run $RUN_ID, commit $SHA, version $VERSION"
@@ -133,8 +139,7 @@ jobs:
           | Windows arm64 | \`mariadb-shell-workbench-$VERSION-win-arm64.exe\` |
 
           The macOS packages are signed with MariaDB's Developer ID and notarized by Apple. The
-          Windows installers are not signed yet: choose \"More info\" → \"Run anyway\" in
-          SmartScreen.
+          Windows installers and the app they install are signed by MariaDB USA, Inc.
 
           To check a download against SHA256SUMS: \`shasum -a 256 -c SHA256SUMS --ignore-missing\`
           (macOS), \`sha256sum -c SHA256SUMS --ignore-missing\` (Linux).

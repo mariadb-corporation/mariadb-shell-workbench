@@ -47,7 +47,10 @@ Read this index first, then only the files the task touches. Current state and n
   shell and daemon first on the backend's PATH. On macOS, `install.sh` installs a release into
   `/Applications` and the unsigned app opens from there without a Gatekeeper prompt. Release
   builds sign and notarize the macOS app (`sign=true`, `scripts/sign-macos-app.sh`); the script
-  has only run ad hoc on a Mac so far, not yet with the Developer ID in CI. On macOS arm64
+  has only run ad hoc on a Mac so far, not yet with the Developer ID in CI. They also sign the
+  Windows app and installers (Azure Artifact Signing, `.github/actions/sign-windows-files`), which
+  has not run in CI yet either: it needs shell and daemon releases whose Windows packages are signed
+  (the first after 26.12.1), as the job refuses unsigned bundled files. On macOS arm64
   the MariaDB views and MariaDB Shell Agent work in it, and the agent installs its dev plugin. The
   Linux and Windows packages have never been installed.
 - Open: switching the OS between light and dark while the IDE is open takes effect on the next reload.
