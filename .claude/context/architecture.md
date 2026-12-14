@@ -31,8 +31,13 @@
   GitHub releases (`MARIADB_EXTENSIONS_FROM=releases`, tags pinned in `scripts/fetch-extensions.mjs`);
   every pin is exact, and `/release` (`.claude/commands/release.md`) checks them against the
   published releases and the extension's `MINIMUM_SHELL_VERSION` / `MINIMUM_RESTD_VERSION`. Every
-  release is a pre-release, signed or not (decided 2026-12-10). The Windows installers are not
-  signed. `install.sh` installs a release on macOS.
+  release is a pre-release, signed or not (decided 2026-12-10). Windows is built in two steps
+  (build legs `--dir`, then package-windows `--prepackaged`): with `sign=true` the app's files are
+  signed in between (sign-windows-app) and the installer after (sign-windows-installer), in the
+  `code-signing` environment (Azure Artifact Signing over OIDC; one `release-build` approval
+  releases them with sign-macos), and the run records `windows-signed`, which Publish Release
+  requires too. The bundled shell and daemon must already be signed; the uninstaller is not.
+  `install.sh` installs a release on macOS.
 - **One webview origin:** `THEIA_WEBVIEW_EXTERNAL_ENDPOINT=webview.{{hostname}}` instead of Theia's
   default `{{uuid}}.webview.{{hostname}}`, to avoid a wildcard DNS name and certificate. All webviews
   share an origin; acceptable with only the MariaDB and built-in extensions. Theia's warning about it is
