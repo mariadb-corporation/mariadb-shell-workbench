@@ -61,9 +61,8 @@ install -d "$CONF/keycloak-themes"
 MCP_THEME=${MARIADB_MCP_THEME:-$(dirname "$(readlink -f "$(command -v mariadb-shell)")")/../lib/mariadb-shell/plugins/mcp_plugin/keycloak-theme/mariadb-mcp}
 [ -f "$MCP_THEME/login/theme.properties" ] || { echo "no mariadb-mcp theme in $MCP_THEME" >&2; exit 1; }
 rsync -a --delete "$(realpath "$MCP_THEME")" keycloak-theme/mariadb-shell-workbench "$CONF/keycloak-themes/"
-install -m 644 keycloak.container /etc/containers/systemd/keycloak.container
-systemctl daemon-reload
-systemctl restart keycloak
+# Its certificate and quadlet; waits until it is ready.
+./keycloak-tls.sh --restart
 
 # --- nginx: HTTPS vhost. setup-workbench.sh replaces it with the full one (login, routing).
 [ -f /etc/nginx/sites-available/workbench ] || cat > /etc/nginx/sites-available/workbench <<EOF
@@ -75,7 +74,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/$HOST/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$HOST/privkey.pem;
     location /sso/ {
-        proxy_pass http://127.0.0.1:8080;
+        include snippets/workbench-keycloak.conf;
         proxy_set_header Host \$host;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
@@ -89,10 +88,3 @@ EOF
 ln -sf ../sites-available/workbench /etc/nginx/sites-enabled/workbench
 nginx -t -q && systemctl reload nginx
 
-echo -n "waiting for Keycloak"
-for _ in $(seq 1 90); do
-  curl -sf -o /dev/null http://127.0.0.1:9000/sso/health/ready && { echo " ready"; exit 0; }
-  echo -n .; sleep 2
-done
-echo " not ready; journalctl -u keycloak" >&2
-exit 1
