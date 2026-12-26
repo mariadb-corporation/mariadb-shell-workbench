@@ -1,6 +1,6 @@
 # Keycloak for the multi-user Workbench, as a rootful podman quadlet (keycloak.service).
 # Served under https://<host>/sso by nginx; stores its data in the local MariaDB server.
-# Installed by keycloak-tls.sh into /etc/containers/systemd/.
+# Installed by install-keycloak.sh into /etc/containers/systemd/.
 [Unit]
 Description=Keycloak (MariaDB Shell Workbench login)
 After=network-online.target mariadb.service
@@ -12,9 +12,9 @@ Image=quay.io/keycloak/keycloak:26.8.0
 # Runs as the image's user, UID 1000 on the host (no user namespace): an account with that ID could
 # signal Keycloak, so Workbench accounts get IDs from 10000 on (workbench-spawner.py).
 # Reaches MariaDB through its Unix socket in /run/mysqld, a directory only the mysql account
-# changes, as 'keycloak'@'localhost', the account keycloak-tls.sh creates.
+# changes, as 'keycloak'@'localhost', the account install-keycloak.sh creates.
 # Host network: listens on 127.0.0.1 only, with HTTPS on 843 (and the management port 844). Its
-# certificate comes from keycloak-tls.sh's CA, which nginx checks: no plain HTTP. Ports below
+# certificate comes from install-keycloak.sh's CA, which nginx checks: no plain HTTP. Ports below
 # 1024, so no other account can bind them before Keycloak starts: the image's user gets
 # NET_BIND_SERVICE (ambient) and no other capability.
 Network=host

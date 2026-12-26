@@ -38,7 +38,7 @@ if [ ! -d "/etc/letsencrypt/live/$HOST" ]; then
     --deploy-hook "systemctl reload nginx"
 fi
 
-# --- Keycloak database in the local MariaDB server (its account: keycloak-tls.sh).
+# --- Keycloak database in the local MariaDB server (its account: install-keycloak.sh).
 [ -f "$CONF/keycloak-db-password" ] || { rand > "$CONF/keycloak-db-password"; chmod 600 "$CONF/keycloak-db-password"; }
 mariadb -e "CREATE DATABASE IF NOT EXISTS keycloak CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 
@@ -55,8 +55,8 @@ install -d "$CONF/keycloak-themes"
 MCP_THEME=${MARIADB_MCP_THEME:-$(dirname "$(readlink -f "$(command -v mariadb-shell)")")/../lib/mariadb-shell/plugins/mcp_plugin/keycloak-theme/mariadb-mcp}
 [ -f "$MCP_THEME/login/theme.properties" ] || { echo "no mariadb-mcp theme in $MCP_THEME" >&2; exit 1; }
 rsync -a --delete "$(realpath "$MCP_THEME")" keycloak-theme/mariadb-shell-workbench "$CONF/keycloak-themes/"
-# Its certificate and quadlet; waits until it is ready.
-./keycloak-tls.sh --restart
+# Its quadlet, database account and certificate; waits until it is ready.
+./install-keycloak.sh --restart
 
 # --- nginx: HTTPS vhost. setup-workbench.sh replaces it with the full one (login, routing).
 [ -f /etc/nginx/sites-available/workbench ] || cat > /etc/nginx/sites-available/workbench <<EOF

@@ -79,11 +79,11 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     read-only (the directory, not the socket file, which MariaDB recreates; tmpfiles.d creates the
     directory, owned by mysql, so it stays across MariaDB restarts) and the JDBC URL has
     `localSocket=/run/mysqld/mysqld.sock`. The account is `'keycloak'@'localhost'`;
-    `keycloak-tls.sh` creates it (every deploy runs that script, not `setup-keycloak.sh`) and
+    `install-keycloak.sh` creates it (every deploy runs that script, not `setup-keycloak.sh`) and
     drops the former `'keycloak'@'127.0.0.1'`. `setup-keycloak.sh` keeps the database and the
     password file. A MariaDB restart, even an automatic one after a crash, restarts Keycloak too
     (`Requires=`).
-    `keycloak-tls.sh` (Debian's, also run by the Pi's `setup-workbench.sh`) owns it: a CA in
+    `install-keycloak.sh` (Debian's, also run by the Pi's `setup-workbench.sh`) owns it: a CA in
     `/etc/mariadb-shell-workbench/keycloak-ca/` (root 0700, replaced when it would expire before
     a new certificate), a certificate for `keycloak.workbench.internal` and `IP:127.0.0.1` in
     `keycloak-tls/` (renewed 30 days before expiry, or when the key is missing or not the
