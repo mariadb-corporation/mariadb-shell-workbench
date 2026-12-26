@@ -67,6 +67,10 @@ Read this index first, then only the files the task touches. Current state and n
    focused webview alone (still needed in 1.78.1). Keep the core patch's PATH hunk in
    `shell-environment.js` while the desktop app bundles tools. Since 1.77 Theia ships ES
    modules: patch-package refuses any fuzz, so regenerate the patches from the new `lib/` code.
+   Also on each upgrade: bump `electron` to the version `@theia/electron` asks for, read the
+   changelog's breaking changes (1.78 moved the login shell PATH from the Electron main process to
+   the backend), fetch Theia's license files from the new tag (`licenses/README.md`) and regenerate
+   the notices with the pinned extensions (see `context/gotchas.md`).
 3. MariaDB Shell Agent: bridge the Web Shell's WebSockets if the terminal or live-browser features are
    needed (`mariadb-shell-agent` work).
 4. Raise `setup-base.sh`'s default `MARIADB_SHELL_TAG` to a 26.11 release (it carries the REST tools'
