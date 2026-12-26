@@ -1,8 +1,7 @@
 # One MariaDB Shell Workbench (Theia) per Linux user, started on demand by workbench-spawner.
-# Theia binds /run/mariadb-shell-workbench/<user>/theia.sock (patched Theia, THEIA_SOCKET), in a
-# directory <user>:www-data 2750; ExecStartPost moves the socket to
-# /run/mariadb-shell-workbench/ide.d/<user>.sock (root:www-data 0750), where nginx and the spawner
-# connect.
+# Theia binds /run/mariadb-shell-workbench/<user>/theia.sock (patched Theia, THEIA_SOCKET);
+# ExecStartPost moves it to /run/mariadb-shell-workbench/ide.d/<user>.sock, where nginx and the
+# spawner connect (IDE_DIR in workbench-spawner.py).
 [Unit]
 Description=MariaDB Shell Workbench for %i
 After=network-online.target
@@ -18,10 +17,10 @@ EnvironmentFile=/etc/mariadb-shell-workbench/workbench.env
 # Socket srwxrwx--- <user>:www-data (group from the setgid directory).
 UMask=0007
 ExecStartPre=+/usr/bin/install -d -o %i -g www-data -m 2750 /run/mariadb-shell-workbench/%i
+ExecStartPre=+/usr/bin/install -d -o root -g www-data -m 0750 /run/mariadb-shell-workbench/ide.d
 # A socket left there from an earlier start: ExecStartPost would move it before Theia replaces it.
 ExecStartPre=+/bin/rm -f /run/mariadb-shell-workbench/%i/theia.sock
 ExecStart=/usr/local/bin/node lib/backend/main.js /home/%i/workspace --plugins=local-dir:plugins
-# Waits for Theia's socket, moves it into ide.d, checks it there; fails the start otherwise.
 ExecStartPost=+/usr/bin/python3 /usr/local/lib/mariadb-shell-workbench/workbench-spawner.py publish %i
 # ExecStartPost waits up to 120 s for Theia to bind.
 TimeoutStartSec=150

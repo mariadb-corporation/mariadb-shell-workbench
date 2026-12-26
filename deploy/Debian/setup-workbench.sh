@@ -49,12 +49,13 @@ sed -e "s/@HOST@/$HOST/g" -e "s|@FRAME_ANCESTORS@|$ANCESTORS|g" "$HERE/nginx-wor
 ln -sf ../sites-available/workbench /etc/nginx/sites-enabled/workbench
 
 systemctl daemon-reload
-# IDEs started from a unit before ide.d have no socket there, which nginx connects to: stop them,
-# the next request starts them again.
-for unit in $(systemctl list-units 'mariadb-shell-workbench@*' --state=active --plain --no-legend | awk '{print $1}'); do
-  user=${unit#mariadb-shell-workbench@}; user=${user%.service}
-  [ -S "/run/mariadb-shell-workbench/ide.d/$user.sock" ] || systemctl stop "$unit"
-done
+# Upgrade from 26.12.1 and earlier (only --no-build runs reach here with IDEs running): IDEs
+# started from the unit before ide.d have no socket there, where nginx connects. Stop them; the
+# next request starts them again.
+OLD=$(systemctl list-units 'mariadb-shell-workbench@*' --state=active --plain --no-legend | awk '{print $1}' |
+  while read -r unit; do user=${unit#mariadb-shell-workbench@}
+    [ -S "/run/mariadb-shell-workbench/ide.d/${user%.service}.sock" ] || echo "$unit"; done)
+[ -z "$OLD" ] || systemctl stop $OLD
 systemctl enable --now workbench-spawner.service
 systemctl restart workbench-spawner.service oauth2-proxy.service
 nginx -t -q && systemctl reload nginx
