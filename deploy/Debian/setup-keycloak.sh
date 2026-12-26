@@ -38,22 +38,16 @@ if [ ! -d "/etc/letsencrypt/live/$HOST" ]; then
     --deploy-hook "systemctl reload nginx"
 fi
 
-# --- Keycloak database in the local MariaDB server.
+# --- Keycloak database in the local MariaDB server (its account: keycloak-tls.sh).
 [ -f "$CONF/keycloak-db-password" ] || { rand > "$CONF/keycloak-db-password"; chmod 600 "$CONF/keycloak-db-password"; }
-DBPW=$(cat "$CONF/keycloak-db-password")
-mariadb <<EOF
-CREATE DATABASE IF NOT EXISTS keycloak CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS 'keycloak'@'127.0.0.1' IDENTIFIED BY '$DBPW';
-ALTER USER 'keycloak'@'127.0.0.1' IDENTIFIED BY '$DBPW';
-GRANT ALL PRIVILEGES ON keycloak.* TO 'keycloak'@'127.0.0.1';
-EOF
+mariadb -e "CREATE DATABASE IF NOT EXISTS keycloak CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 
 # --- Keycloak: environment (secrets), themes, quadlet.
 [ -f "$CONF/keycloak-admin-password" ] || { rand > "$CONF/keycloak-admin-password"; chmod 600 "$CONF/keycloak-admin-password"; }
 install -m 600 /dev/null "$CONF/keycloak.env"
 cat > "$CONF/keycloak.env" <<EOF
 KC_HOSTNAME=https://$HOST/sso
-KC_DB_PASSWORD=$DBPW
+KC_DB_PASSWORD=$(cat "$CONF/keycloak-db-password")
 KC_BOOTSTRAP_ADMIN_USERNAME=admin
 KC_BOOTSTRAP_ADMIN_PASSWORD=$(cat "$CONF/keycloak-admin-password")
 EOF
