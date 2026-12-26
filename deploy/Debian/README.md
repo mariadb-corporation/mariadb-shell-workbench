@@ -13,7 +13,7 @@ browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
              /         -> auth_request: workbench-spawner (/run/mariadb-shell-workbench/spawner.sock)
                             asks oauth2-proxy who is logged in, creates the Linux account at the
                             first login, starts mariadb-shell-workbench@<user>, names the user
-                       -> /run/mariadb-shell-workbench/<user>/theia.sock   (Theia as <user>)
+                       -> /run/mariadb-shell-workbench/ide.d/<user>.sock   (Theia as <user>)
 ```
 
 ## Files
@@ -95,9 +95,14 @@ impersonate another user's REST service under `<rest-host>`; it reaches no Workb
 
 - Each IDE runs as its user, with private `/tmp`, the other homes hidden, `NoNewPrivileges`, and
   `MemoryMax`/`CPUQuota`. Homes are mode 0700.
-- Theia listens on a Unix socket (`THEIA_SOCKET`, patch in `patches/@theia+core+*.patch`), in a
-  directory that is `<user>:www-data 2750`: only the user and nginx reach it. With TCP ports on
-  the loopback, any user with a terminal could open another user's IDE and skip the login.
+- Theia listens on a Unix socket (`THEIA_SOCKET`, patch in `patches/@theia+core+*.patch`). With
+  TCP ports on the loopback, any user with a terminal could open another user's IDE and skip the
+  login. Theia binds it in `/run/mariadb-shell-workbench/<user>/` (`<user>:www-data 2750`), and
+  the unit's `ExecStartPost` (`workbench-spawner.py publish <user>`, as root) moves it to
+  `/run/mariadb-shell-workbench/ide.d/<user>.sock`. `ide.d` is `root:www-data 0750`: only root
+  changes it, and only the user's IDE and nginx reach a socket in it. `publish` checks the moved
+  file (a socket of the user's), or removes it and fails the start. Theia keeps listening on the
+  moved socket; nginx and the spawner connect only to `ide.d`.
 - The spawner socket is `root:www-data 0660`: only nginx can ask it to create accounts or start IDEs.
 - A Keycloak user maps to a Linux account only under a valid name, and an existing account must be
   in group `workbench`, so `root` or `www-data` never map to a system account.

@@ -11,14 +11,21 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     `root:www-data 0660`) asks oauth2-proxy who is logged in, creates the account (home 0700,
     `~/workspace`, group `workbench`; an existing account must be in that group, so `root` never
     maps), starts `mariadb-shell-workbench@<user>.service` and answers `X-Workbench-User`; nginx proxies to
-    `/run/mariadb-shell-workbench/<user>/theia.sock` (`<user>:www-data 2750`). TCP ports on the loopback
-    would let any user with a terminal open another's IDE. The spawner answers only once the IDE
+    `/run/mariadb-shell-workbench/ide.d/<user>.sock`. TCP ports on the loopback would let any user
+    with a terminal open another's IDE. Theia binds its socket (`THEIA_SOCKET`) in
+    `/run/mariadb-shell-workbench/<user>/` (`<user>:www-data 2750`); nothing connects there. The
+    unit's `ExecStartPost=+... workbench-spawner.py publish <user>` waits for the socket (the unit
+    is `Type=simple`), `rename()`s it into `ide.d` (`root:www-data 0750`, changed only by root; the
+    `.` keeps any user name from owning it, as `install -d` in `ExecStartPre` would), then checks
+    the new path with `lstat`: a socket of the user's uid, else removed and the start fails. Keep
+    the check after the move, on the root-owned path. The spawner answers only once the IDE
     accepts a connection on its socket: Theia leaves the socket file behind when it stops, and
     trusting the file sends a login after an idle stop to nginx's 503 page ("could not be
-    started"). The unit's `ExecStopPost` removes the file; the connection check stays the test.
+    started"). The unit's `ExecStopPost` removes `ide.d/<user>.sock`; the connection check stays the test.
   - Idle stop (`WORKBENCH_IDLE_MINUTES=90` in `workbench-spawner.service`): no heartbeat or
     activity measure; every 60 s the spawner asks `ss` whether anything is connected to an IDE's
-    `theia.sock`. An open tab holds Theia's socket.io WebSocket (pings every 25 s, nginx allows a
+    `theia.sock` (`ss` shows the address a socket was bound with, which the move to `ide.d`
+    keeps: `bound_path()` in the spawner). An open tab holds Theia's socket.io WebSocket (pings every 25 s, nginx allows a
     day without traffic), so an IDE with a tab open is never stopped, however long an operation
     runs. The clock starts when the last tab disconnects (closed, or a sleeping laptop: dropped
     after about 45 s); 90 minutes cover a lunch break, and on wake socket.io reconnects to the
