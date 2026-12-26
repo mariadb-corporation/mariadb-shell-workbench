@@ -64,6 +64,19 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
   - MariaDB Shell and `mariadb-restd` for all users in `/opt/<name>/<version>`, linked in
     `/usr/local/bin` (MariaDB Shell's release pinned in `setup-base.sh`; `install-restd.sh` takes a
     release tarball of `mariadb-corporation/rest-daemon` and its `SHA256SUMS`).
+  - In an unprivileged LXC container (Proxmox VE's Debian 13 template): the `nesting` feature is
+    required (without it systemd runs degraded: its `/tmp`, `/run/lock` and mqueue mounts fail).
+    `keyctl` is not: podman runs Keycloak and oauth2-proxy with `keyring = false` in a
+    `/etc/containers/containers.conf.d/` file. `setup-base.sh` makes no swap file in a container
+    (the host gives it swap; 8 GB of RAM do without) and reloads sshd with `try-reload-or-restart`
+    (the template's sshd is socket-activated, so `ssh.service` is not running). Without a public
+    name, a certificate placed in `/etc/letsencrypt/live/<host>/` (`fullchain.pem`, `privkey.pem`)
+    makes `setup-keycloak.sh` skip certbot; oauth2-proxy, which reaches Keycloak at
+    `https://<host>/sso`, then trusts its CA through a quadlet drop-in
+    (`oauth2-proxy.container.d/*.conf`: a `Volume=` with the CA and
+    `Environment=OAUTH2_PROXY_PROVIDER_CA_FILES=...`), and `<host>` and `webview.<host>` resolve
+    to the container's own address in its `/etc/hosts` (both containers use `Network=host`).
+    The template lacks `rsync` (for `deploy-workbench.sh`) and every locale but `C`.
   - Framed by a console: `frame-ancestors` for both host names (the webview host also allows the
     IDE's origin), `SameSite=None` for oauth2-proxy's cookie and `theia-connection-token`, the
     realm's CSP without X-Frame-Options.

@@ -10,8 +10,11 @@ MARIADB_SHELL_TAG=${MARIADB_SHELL_TAG:-v26.10.4}
 SWAP_SIZE=${SWAP_SIZE:-4G}
 export DEBIAN_FRONTEND=noninteractive
 
-# A Theia production build needs about 4 GB of heap; small servers (4 GB RAM) need swap.
-if ! swapon --show | grep -q /swapfile; then
+# A Theia production build needs about 4 GB of heap; small servers (4 GB RAM) need swap. A
+# container (such as a Proxmox LXC container) cannot turn swap on: its host gives it swap.
+if systemd-detect-virt --quiet --container; then
+  echo "In a container: no swap file (give the container swap or 6 GB of RAM or more)"
+elif ! swapon --show | grep -q /swapfile; then
   fallocate -l "$SWAP_SIZE" /swapfile
   chmod 600 /swapfile
   mkswap /swapfile >/dev/null
@@ -28,7 +31,8 @@ if [ "${SSH_KEYS_ONLY:-yes}" = yes ] && [ ! -f /etc/ssh/sshd_config.d/00-workben
   [ -s "$ADMIN_HOME/.ssh/authorized_keys" ]; then
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' \
     > /etc/ssh/sshd_config.d/00-workbench.conf
-  sshd -t && systemctl reload ssh
+  # try-: a socket-activated sshd (Proxmox's Debian container template) has no running ssh.service
+  sshd -t && systemctl try-reload-or-restart ssh
 fi
 
 apt-get update -qq

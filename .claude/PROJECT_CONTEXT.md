@@ -35,7 +35,10 @@ Read this index first, then only the files the task touches. Current state and n
   framed inside cloud vendor consoles: Keycloak login in the iframe → Theia → MariaDB extension
   (Connections view lists, New Connection webview form renders). On the multi-user server: login with
   authenticator app, the Linux account created at the first login, an IDE per user; tested isolation
-  (another user cannot reach an IDE socket, the spawner socket or a home).
+  (another user cannot reach an IDE socket, the spawner socket or a home). The multi-user server also
+  runs in an unprivileged Debian 13 LXC container on Proxmox VE with a certificate from a CA of its
+  own: logins with authenticator app code, IDEs of two users, restarts and the idle stop's
+  WebSocket check tested there without a browser.
 - MariaDB Shell Agent: secondary side bar entry, onboarding and provider picker work; in a local Theia
   the workspace loads and chat works through the daemon bridge with no direct browser request to the
   daemon.
