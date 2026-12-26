@@ -11,16 +11,18 @@ ContainerName=keycloak
 Image=quay.io/keycloak/keycloak:26.8.0
 # Runs as the image's user, UID 1000 on the host (no user namespace): an account with that ID could
 # signal Keycloak, so Workbench accounts get IDs from 10000 on (workbench-spawner.py).
-# Host network: reaches MariaDB on 127.0.0.1:3306 and listens on 127.0.0.1 only, with HTTPS on 843
-# (and the management port 844). Its certificate comes from keycloak-tls.sh's CA, which nginx
-# checks: no plain HTTP. Ports below 1024, so no other account can bind them before Keycloak
-# starts: the image's user gets NET_BIND_SERVICE (ambient) and no other capability.
+# Reaches MariaDB through its Unix socket in /run/mysqld, a directory only the mysql account
+# changes, as 'keycloak'@'localhost', the account keycloak-tls.sh creates.
+# Host network: listens on 127.0.0.1 only, with HTTPS on 843 (and the management port 844). Its
+# certificate comes from keycloak-tls.sh's CA, which nginx checks: no plain HTTP. Ports below
+# 1024, so no other account can bind them before Keycloak starts: the image's user gets
+# NET_BIND_SERVICE (ambient) and no other capability.
 Network=host
 AddCapability=NET_BIND_SERVICE
 # KC_HOSTNAME, KC_DB_PASSWORD, KC_BOOTSTRAP_ADMIN_*: written by setup-keycloak.sh (mode 600).
 EnvironmentFile=/etc/mariadb-shell-workbench/keycloak.env
 Environment=KC_DB=mariadb
-Environment=KC_DB_URL=jdbc:mariadb://127.0.0.1:3306/keycloak
+Environment=KC_DB_URL=jdbc:mariadb://localhost/keycloak?localSocket=/run/mysqld/mysqld.sock
 Environment=KC_DB_USERNAME=keycloak
 Environment=KC_HTTP_ENABLED=false
 Environment=KC_HTTP_HOST=127.0.0.1
@@ -37,6 +39,8 @@ Environment=KC_CACHE=local
 Environment=JAVA_OPTS_KC_HEAP=-Xms64m -Xmx512m
 Volume=/etc/mariadb-shell-workbench/keycloak-themes:/opt/keycloak/themes:ro,Z
 Volume=/etc/mariadb-shell-workbench/keycloak-tls:/opt/keycloak/conf/tls:ro,Z
+# No Z: MariaDB's own directory keeps its label.
+Volume=/run/mysqld:/run/mysqld:ro
 Exec=start
 
 [Service]

@@ -8,8 +8,8 @@ scripts of this folder.
 
 ```
 browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
-             /sso/     -> Keycloak https://127.0.0.1:843    (podman, data in the local MariaDB;
-                            nginx checks its certificate)
+             /sso/     -> Keycloak https://127.0.0.1:843    (podman, data in the local MariaDB
+                            through its Unix socket; nginx checks its certificate)
              /oauth2/  -> oauth2-proxy /run/oauth2-proxy/oauth2-proxy.sock   (podman)
              /         -> auth_request: workbench-spawner (/run/mariadb-shell-workbench/spawner.sock)
                             asks oauth2-proxy who is logged in, creates the Linux account at the
@@ -24,9 +24,9 @@ browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
 | `setup-base.sh` | - | Swap, nginx, certbot, podman, MariaDB server, ripgrep, build tools, Node 24, MariaDB Shell (`/opt/mariadb-shell/<version>`) |
 | `install-restd.sh` | - | MariaDB REST daemon from a release tarball (`/opt/mariadb-restd/<version>`), downloaded from the releases of `github.com/mariadb-corporation/rest-daemon` |
 | `setup-restd-proxy.sh` | `/etc/nginx/sites-available/restd-proxy`, `/etc/mariadb-restd/proxy.conf` | The users' REST daemons behind nginx under a host of their own (see "REST daemons") |
-| `setup-keycloak.sh` | - | Certificate for both names, Keycloak database, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
+| `setup-keycloak.sh` | - | Certificate for both names, Keycloak database and its password, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
 | `keycloak.container` | `/etc/containers/systemd/` | Keycloak 26 under `/sso`, HTTPS only on the loopback, local cache (no cluster ports), 512 MB heap |
-| `keycloak-tls.sh` | `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's certificate from a CA of the server's own, its quadlet, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
+| `keycloak-tls.sh` | `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's certificate from a CA of the server's own, its database account, its quadlet, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |

@@ -3,8 +3,9 @@
 # server's own; nginx (proxy_ssl_verify) and kcadm trust that CA alone. This creates the CA
 # (keycloak-ca/, root only) and Keycloak's certificate (keycloak-tls/, renewed 30 days before it
 # expires) in /etc/mariadb-shell-workbench, writes the nginx snippet the vhosts include for /sso/,
-# installs keycloak.container, restarts Keycloak when the certificate or the quadlet changed
-# (always with --restart), and waits until it is ready. Run as root by setup-keycloak.sh and by
+# creates the database account keycloak.container uses, installs keycloak.container, restarts
+# Keycloak when the certificate or the quadlet changed (always with --restart), and waits until it
+# is ready. Run as root by setup-keycloak.sh (after it wrote keycloak-db-password) and by
 # setup-workbench.sh of both setups. Idempotent.
 #
 #   ./keycloak-tls.sh [--restart]
@@ -64,6 +65,16 @@ proxy_pass https://127.0.0.1:$PORT;
 proxy_ssl_verify on;
 proxy_ssl_trusted_certificate $TLS/ca.crt;
 proxy_ssl_name $NAME;
+EOF
+
+# keycloak.container connects through MariaDB's Unix socket, as 'keycloak'@'localhost'. An install
+# of 26.12.1 or earlier connected over TCP as 'keycloak'@'127.0.0.1': that account goes.
+DBPW=$(cat "$CONF/keycloak-db-password")
+mariadb <<EOF
+CREATE USER IF NOT EXISTS 'keycloak'@'localhost' IDENTIFIED BY '$DBPW';
+ALTER USER 'keycloak'@'localhost' IDENTIFIED BY '$DBPW';
+GRANT ALL PRIVILEGES ON keycloak.* TO 'keycloak'@'localhost';
+DROP USER IF EXISTS 'keycloak'@'127.0.0.1';
 EOF
 
 if ! cmp -s keycloak.container /etc/containers/systemd/keycloak.container; then
