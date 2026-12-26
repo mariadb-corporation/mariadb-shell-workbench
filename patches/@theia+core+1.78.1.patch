@@ -1,8 +1,8 @@
 diff --git a/node_modules/@theia/core/lib/browser/common-frontend-contribution.js b/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
-index 1f52853..e221120 100644
+index eb59246..36c7149 100644
 --- a/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
 +++ b/node_modules/@theia/core/lib/browser/common-frontend-contribution.js
-@@ -503,7 +503,15 @@ let CommonFrontendContribution = class CommonFrontendContribution {
+@@ -505,7 +505,15 @@ let CommonFrontendContribution = class CommonFrontendContribution {
              }
          });
          commandRegistry.registerCommand(CommonCommands.SELECT_ALL, {
@@ -20,10 +20,10 @@ index 1f52853..e221120 100644
          commandRegistry.registerCommand(CommonCommands.FIND, {
              execute: () => { }
 diff --git a/node_modules/@theia/core/lib/browser/shell/application-shell.js b/node_modules/@theia/core/lib/browser/shell/application-shell.js
-index 568df30..e4dde92 100644
+index 01f49e9..9ee6296 100644
 --- a/node_modules/@theia/core/lib/browser/shell/application-shell.js
 +++ b/node_modules/@theia/core/lib/browser/shell/application-shell.js
-@@ -2096,13 +2096,20 @@ export { ApplicationShell };
+@@ -2108,13 +2108,20 @@ export { ApplicationShell };
              emptySize: 140,
              expandThreshold: 140,
              expandDuration: 0,
@@ -63,10 +63,10 @@ index fa82840..970ae31 100644
          }
      }
 diff --git a/node_modules/@theia/core/lib/node/backend-application.js b/node_modules/@theia/core/lib/node/backend-application.js
-index 797e061..5528758 100644
+index c801022..7be4a76 100644
 --- a/node_modules/@theia/core/lib/node/backend-application.js
 +++ b/node_modules/@theia/core/lib/node/backend-application.js
-@@ -211,7 +211,15 @@ let BackendApplication = class BackendApplication {
+@@ -218,7 +218,15 @@ let BackendApplication = class BackendApplication {
               * so we defer `process.exit` to let time for logging in the parent process */
              setTimeout(process.exit, 0, 1);
          });
@@ -83,6 +83,33 @@ index 797e061..5528758 100644
              // address should be defined at this point
              const address = server.address();
              const url = typeof address === 'string' ? address : this.getHttpUrl(address, this.cliParams.ssl);
+diff --git a/node_modules/@theia/core/lib/node/shell-environment.js b/node_modules/@theia/core/lib/node/shell-environment.js
+index 7d0ad4f..40895c1 100644
+--- a/node_modules/@theia/core/lib/node/shell-environment.js
++++ b/node_modules/@theia/core/lib/node/shell-environment.js
+@@ -18,7 +18,7 @@ import { __decorate } from "tslib";
+ import { spawn } from 'child_process';
+ import { randomUUID } from 'crypto';
+ import { userInfo } from 'os';
+-import { basename } from 'path';
++import { basename, delimiter } from 'path';
+ import { inject, injectable, named } from 'inversify';
+ import { environment } from '@theia/application-package/lib/environment';
+ import { ILogger } from '../common/logger.js';
+@@ -353,8 +353,11 @@ let ShellEnvironmentServerImpl = class ShellEnvironmentServerImpl {
+         if (!env.PATH) {
+             throw new Error('The environment printed by the login shell does not define PATH');
+         }
+-        process.env.PATH = env.PATH;
+-        this.logger.debug(`Applied the PATH of the login shell to the backend: ${env.PATH}`);
++        // MariaDB Shell Workbench: the folders in MARIADB_SHELL_WORKBENCH_PATH_FIRST (the bin folders of the tools bundled with
++        // the desktop app, set by its electron-main.js) stay first, where macOS's path_helper and the dotfiles would put them last.
++        const first = (process.env.MARIADB_SHELL_WORKBENCH_PATH_FIRST ?? '').split(delimiter).filter(Boolean);
++        process.env.PATH = [...first, ...env.PATH.split(delimiter).filter(dir => dir && !first.includes(dir))].join(delimiter);
++        this.logger.debug(`Applied the PATH of the login shell to the backend: ${process.env.PATH}`);
+     }
+     /**
+      * Kills the login shell that has not answered in time, or that is still running when the backend stops. An interactive
 diff --git a/node_modules/@theia/core/src/browser/style/index.css b/node_modules/@theia/core/src/browser/style/index.css
 index ef370c3..9e23cc1 100644
 --- a/node_modules/@theia/core/src/browser/style/index.css

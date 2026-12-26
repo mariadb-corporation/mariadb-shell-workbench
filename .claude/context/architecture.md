@@ -18,9 +18,10 @@
   unpacks pinned releases (`MARIADB_SHELL_TAG`, `MARIADB_RESTD_TAG`) into `electron/bundle/<tool>`,
   which electron-builder copies to `app/bundle`. Only the packaged app (`app.isPackaged`) puts their
   `bin` folders first on the PATH (`electron/scripts/electron-main.js`); a development start keeps
-  the developer's own builds. Theia's `fix-path` replaces `PATH` with the login shell's before it
-  forks the backend, so `process.env` is wrapped in a `Proxy` that re-prepends the bundle folders
-  on every PATH write. `MARIADB_SHELL_WORKBENCH_BUNDLED_TOOLS=0` turns it off. Nothing is installed
+  the developer's own builds. Since Theia 1.78 the forked backend replaces `PATH` with the login
+  shell's once it has started (`ShellEnvironmentServer`, macOS and Linux; the main process no longer
+  runs `fix-path`), so the main script also names the folders in `MARIADB_SHELL_WORKBENCH_PATH_FIRST`
+  and the `@theia/core` patch puts them back in front there. `MARIADB_SHELL_WORKBENCH_BUNDLED_TOOLS=0` turns it off. Nothing is installed
   into the user's home. The REST daemon has no Windows arm64 build; that package is built without it.
 - **Release builds as MariaDB Shell's:** `.github/workflows/release.yml`, started by hand on
   `release/candidate` with `sign=true`, builds six platforms; its sign-macos job (environment

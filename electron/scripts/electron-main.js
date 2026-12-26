@@ -28,19 +28,13 @@ if (app.isPackaged && process.env.MARIADB_SHELL_WORKBENCH_BUNDLED_TOOLS !== '0')
     const bins = ['mariadb-shell', 'mariadb-restd']
         .map(tool => path.join(bundle, tool, 'bin'))
         .filter(dir => fs.existsSync(dir));
-    const withBundled = value => [...bins, ...(value ?? '').split(path.delimiter).filter(dir => dir && !bins.includes(dir))]
-        .join(path.delimiter);
     // Windows spells it Path; Node's process.env ignores the case there.
-    process.env.PATH = withBundled(process.env.PATH);
-    // Theia's fix-path (in the generated main, compiled into its bundle) then replaces PATH with the
-    // login shell's, where macOS's path_helper and the user's dotfiles put these folders last, and
-    // the backend is forked with that environment. Every later PATH assignment keeps them first.
-    process.env = new Proxy(process.env, {
-        set(env, name, value) {
-            env[name] = String(name).toUpperCase() === 'PATH' ? withBundled(value) : value;
-            return true;
-        },
-    });
+    process.env.PATH = [...bins, ...(process.env.PATH ?? '').split(path.delimiter).filter(dir => dir && !bins.includes(dir))]
+        .join(path.delimiter);
+    // The forked backend later replaces PATH with the login shell's (Theia's ShellEnvironmentServer,
+    // macOS and Linux), where macOS's path_helper and the user's dotfiles put these folders last; the
+    // @theia/core patch puts the folders named here back in front.
+    process.env.MARIADB_SHELL_WORKBENCH_PATH_FIRST = bins.join(path.delimiter);
 }
 
 // From the repository (npm start) macOS shows the Dock icon of node_modules' Electron.app; the

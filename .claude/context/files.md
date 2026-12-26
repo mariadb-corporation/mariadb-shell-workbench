@@ -38,7 +38,8 @@
 - `electron/` + `scripts/build-standalone.sh` (`npm run build:standalone`) → the desktop app: the same
   Theia app with target `electron` in its own folder (own `node_modules`, lock file, `../patches`),
   packaged by electron-builder into `electron/dist/` with `plugins/` copied in; entry
-  `electron/scripts/electron-main.js` sets `THEIA_DEFAULT_PLUGINS`. Theia versions and frontend
+  `electron/scripts/electron-main.js` sets `THEIA_DEFAULT_PLUGINS` and, packaged, puts the bundled
+  tools first on the PATH (`MARIADB_SHELL_WORKBENCH_PATH_FIRST` for the core patch). Theia versions and frontend
   config are kept in step with the root by hand; the version is the root's. Built unsigned
   (`mac.identity: null`); release builds sign the macOS app afterwards. Icon from
   `images/mariadb-shell-workbench-icon.svg`, rendered at build time by `electron/scripts/render-icons.mjs`
