@@ -1,6 +1,6 @@
 # MariaDB Shell Workbench
 
-A browser IDE built on [Eclipse Theia](https://theia-ide.org/) 1.77 that hosts the MariaDB VS Code
+A browser IDE built on [Eclipse Theia](https://theia-ide.org/) 1.78 that hosts the MariaDB VS Code
 extension (`../vscode-extension`), which runs on the MariaDB Shell, and the MariaDB Shell Agent
 extension (`../mariadb-shell-agent`). It runs in the browser from a server of your own
 (`deploy/`), can be shown inside cloud consoles by userscripts, and builds as a desktop
@@ -152,13 +152,13 @@ run; they are hidden from that view (`.vscode/settings.json`).
 
 ## Theia patches
 
-- `@theia+plugin-ext+1.77.0.patch`: view welcome content of an extension tree view never follows
+- `@theia+plugin-ext+1.78.1.patch`: view welcome content of an extension tree view never follows
   context key changes when the view was created with `canSelectMany`, `showCollapseAll` or a drag
   and drop controller. `PluginViewRegistry.getTreeViewWelcomeWidget` looks the widget up with
   `{ id }`, but the widget manager keys it by all its creation options, so the lookup finds nothing.
   The patch looks it up by `id`. Symptom without it: the MariaDB Connections view stays on
   "Looking for MariaDB connections..." although the extension set `mariadb.connectionsView`.
-  Still present in Theia 1.77.0; drop the patch once fixed upstream.
+  Still present in Theia 1.78.1; drop the patch once fixed upstream.
   The same patch places the MariaDB view containers (`MARIADB_CONTAINERS` in
   `plugin-view-registry.js`): MariaDB Shell first in the activity bar (above Explorer) and MariaDB
   Shell Agent first in the secondary side bar (above Outline); MariaDB Shell's two other containers,
@@ -182,7 +182,7 @@ run; they are hidden from that view (`.vscode/settings.json`).
   empty view. The patch fires it as long as the view holds only placeholders (tree widgets without
   `model.proxy`). Symptom without it: such a view shows its welcome content, or nothing, for good.
 
-- `@theia+core+1.77.0.patch`: fixed side panel widths instead of Theia's default (`initialSizeRatio`
+- `@theia+core+1.78.1.patch`: fixed side panel widths instead of Theia's default (`initialSizeRatio`
   0.191 of the window width): left 350 px, right 450 px for MariaDB Shell Agent's chat (`initialSize`, a
   new option read by `SidePanelHandler.getDefaultPanelSize`, at most half the window). Only for layouts
   without a saved size; F1 → Reset Workbench Layout applies it to an existing one. Also the MariaDB seal in the
@@ -197,13 +197,20 @@ run; they are hidden from that view (`.vscode/settings.json`).
   `src/browser/style/index.css`, so a Select All with focus in the window itself still selects its
   text but no longer tints the webviews. Symptom without it: Cmd+A in Overview or MariaDB Shell
   Agent turns every open webview blue until something else in the window is clicked. Unchanged in
-  Theia 1.77.0 and 1.78.0-next.48.
+  Theia 1.78.1.
   It also sets `overflow: clip` on `#theia-app-shell`: some parts of the shell reach past the window
   (the side bars' hidden tab copies Theia measures tabs with, for example, at a window zoom above
   100%), and Theia's `html, body { overflow: hidden }` stops only the user from scrolling the page,
   not the browser scrolling a focused element into view. Symptom without it: the whole window content
   shifts up (here by 30 px at 120% zoom), cutting off the tabs, until a reload. `overflow: clip` on
   `html` would not do: the root element hands it to the viewport, which treats it as `hidden`.
+  It also keeps the desktop app's bundled tools first on the `PATH`: since Theia 1.78 the backend
+  replaces its `PATH` with the login shell's once it has started (`ShellEnvironmentServerImpl.apply`
+  in `lib/node/shell-environment.js`, macOS and Linux), where macOS's `path_helper` and the user's
+  dotfiles put the bundled folders last. The patch puts the folders listed in
+  `MARIADB_SHELL_WORKBENCH_PATH_FIRST` (set by `electron/scripts/electron-main.js`) back in front.
+  Symptom without it: the desktop app runs a `mariadb-shell` or `mariadb-restd` from the user's
+  `PATH` (Homebrew, a development build) instead of the bundled one.
 
 ## Desktop app
 
@@ -222,7 +229,8 @@ build runs on (electron-builder); the build copies the extensions from `plugins/
   archives for the build's platform (tags pinned there; `MARIADB_SHELL_TAG`, `MARIADB_RESTD_TAG`
   override them), checks them against the releases' `SHA256SUMS`, caches them in `.cache/releases/`
   and unpacks them into `electron/bundle/` (resources/app/bundle/ in the app, about 430 MB). The
-  packaged app puts their `bin/` folders first on the `PATH`, where the extension looks for the shell
+  packaged app puts their `bin/` folders first on the `PATH` (also after the backend takes the login
+  shell's `PATH`, see the `@theia/core` patch), where the extension looks for the shell
   and the shell for `mariadb-restd`. From the checkout (`start:standalone`, `npm start`) the `PATH` is
   left alone, so development builds on it are used; `MARIADB_SHELL_WORKBENCH_BUNDLED_TOOLS=0` does the
   same for a packaged app. The bundled tools set the app's minimum OS: glibc 2.34 on Linux, and on
