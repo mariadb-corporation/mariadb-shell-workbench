@@ -46,9 +46,8 @@ Exec=--http-address=127.0.0.1:4180 \
      --cookie-expire=15h
 
 [Service]
-# oauth2-proxy exits when its OIDC discovery fails, as it does while Keycloak is still starting
-# (at boot, or after a restart of both). 5 s between tries never reaches systemd's start limit
-# (5 starts in 10 s), so it keeps trying until Keycloak answers.
+# oauth2-proxy exits when its OIDC discovery fails, as it does while Keycloak is still starting.
+# 5 s between tries never reaches systemd's start limit (5 starts in 10 s), so it keeps trying.
 Restart=always
 RestartSec=5
 

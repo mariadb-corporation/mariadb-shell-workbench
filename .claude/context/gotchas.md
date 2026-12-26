@@ -36,11 +36,8 @@
   `plugin-view-data` widget via `window.theia.container` before suspecting the extension.
 - **socket.io 403s** (oauth2-proxy log): missing `THEIA_HOSTS`, or a tab holding a stale
   `theia-connection-token` from before a Theia restart — reload the tab.
-- **oauth2-proxy exits while Keycloak is still starting** (at boot, or after a restart of both):
-  its OIDC discovery through nginx's `/sso` fails. `RestartSec=5` in both setups' quadlet keeps it
-  below systemd's start limit (5 starts in 10 s), so it retries until Keycloak answers; without
-  it, the retries 100 ms apart hit the limit within a second and it stays `failed` (`systemctl
-  reset-failed oauth2-proxy`, then start it). Its log shows a few "Failed to initialise" at boot.
+- **A few "Failed to initialise" in oauth2-proxy's log at boot are normal:** its OIDC discovery
+  fails until Keycloak answers, and `RestartSec` in `oauth2-proxy.container` keeps it retrying.
 - **oauth2-proxy 403 at `/oauth2/callback`, "CSRF cookie ... was not found"**: the Keycloak login
   page sat open longer than the CSRF cookie lives (15 minutes, `--cookie-csrf-expire`) before the
   user logged in. Open the IDE's URL again for a fresh login, not the old Keycloak page.

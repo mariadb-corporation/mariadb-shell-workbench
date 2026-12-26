@@ -55,9 +55,8 @@ Exec=--http-address=unix:///run/oauth2-proxy/oauth2-proxy.sock,mode=0660 \
 # would fail the listen.
 ExecStartPre=/usr/bin/install -d -o 65532 -g www-data -m 2750 /run/oauth2-proxy
 ExecStartPre=/bin/rm -f /run/oauth2-proxy/oauth2-proxy.sock
-# oauth2-proxy exits when its OIDC discovery fails, as it does while Keycloak is still starting
-# (at boot, or after a restart of both). 5 s between tries never reaches systemd's start limit
-# (5 starts in 10 s), so it keeps trying until Keycloak answers.
+# oauth2-proxy exits when its OIDC discovery fails, as it does while Keycloak is still starting.
+# 5 s between tries never reaches systemd's start limit (5 starts in 10 s), so it keeps trying.
 Restart=always
 RestartSec=5
 
