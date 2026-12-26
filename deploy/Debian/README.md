@@ -26,6 +26,7 @@ browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
 | `setup-restd-proxy.sh` | `/etc/nginx/sites-available/restd-proxy`, `/etc/mariadb-restd/proxy.conf` | The users' REST daemons behind nginx under a host of their own (see "REST daemons") |
 | `setup-keycloak.sh` | - | Certificate for both names, Keycloak database and its password, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
 | `keycloak.container` | `/etc/containers/systemd/` | Keycloak 26 under `/sso`, HTTPS only on the loopback, local cache (no cluster ports), 512 MB heap |
+| `mariadb-socket.sh`, `mariadb.socket.conf` | `/etc/systemd/system/mariadb.socket.d/workbench.conf` | MariaDB with systemd socket activation, loopback only (run by `install-keycloak.sh`) |
 | `install-keycloak.sh` | `/etc/containers/systemd/keycloak.container`, `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's quadlet, its database account, its certificate from a CA of the server's own, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
@@ -113,6 +114,9 @@ impersonate another user's REST service under `<rest-host>`; it reaches no Workb
   key (`keycloak-tls/`) is `root:root 0440`: Keycloak's container user (1000, group 0) reads it,
   no account on the host does. The certificate is renewed 30 days before it expires, at the next
   run of `setup-workbench.sh`.
+- MariaDB listens on `127.0.0.1:3306` and its socket only, through systemd socket activation
+  (`mariadb-socket.sh`): systemd holds both, also while MariaDB restarts, so no other account binds
+  them first; `bind-address` in `/etc/mysql` no longer applies.
 - The spawner socket is `root:www-data 0660`: only nginx can ask it to create accounts or start IDEs.
 - nginx and the spawner reach oauth2-proxy through `/run/oauth2-proxy/oauth2-proxy.sock`, not a
   TCP port: the directory is `65532:www-data 2750` (created by the unit), so only root and

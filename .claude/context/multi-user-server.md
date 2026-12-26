@@ -76,8 +76,8 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     quadlet's `AddCapability=NET_BIND_SERVICE` grants the image's non-root user only that
     capability (ambient).
     Keycloak reaches MariaDB through its Unix socket, not TCP: the quadlet mounts `/run/mysqld`
-    read-only (the directory, not the socket file, which MariaDB recreates; tmpfiles.d creates the
-    directory, owned by mysql, so it stays across MariaDB restarts) and the JDBC URL has
+    read-only (the directory, not the socket file; tmpfiles.d creates the directory, owned by
+    mysql, so it stays across MariaDB restarts) and the JDBC URL has
     `localSocket=/run/mysqld/mysqld.sock`. The account is `'keycloak'@'localhost'`;
     `install-keycloak.sh` creates it (every deploy runs that script, not `setup-keycloak.sh`) and
     drops the former `'keycloak'@'127.0.0.1'`. `setup-keycloak.sh` keeps the database and the
@@ -87,8 +87,8 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     `/etc/mariadb-shell-workbench/keycloak-ca/` (root 0700, replaced when it would expire before
     a new certificate), a certificate for `keycloak.workbench.internal` and `IP:127.0.0.1` in
     `keycloak-tls/` (renewed 30 days before expiry, or when the key is missing or not the
-    certificate's), the quadlet, a restart only when one of them changed, and the wait for
-    readiness. The key is `root:root 0440`: the image's user is 1000 with group 0, so group 0
+    certificate's), the quadlet, a restart only when one of them changed or Keycloak isn't
+    running, and the wait for readiness. The key is `root:root 0440`: the image's user is 1000 with group 0, so group 0
     reads it through the bind mount and no host account owns it (on a Pi, 1000 is a person).
     nginx reaches Keycloak through `/etc/nginx/snippets/workbench-keycloak.conf`, which the
     script writes and all three vhosts (both setups, `setup-keycloak.sh`'s first one) `include`:
@@ -104,6 +104,12 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     unverified email, so the client has no `email` default scope, oauth2-proxy requests
     `openid profile` with `--oidc-email-claim=preferred_username`, and the user profile requires no
     email or names. Secrets reach `kcadm` through stdin or the environment, never a command line.
+  - MariaDB keeps TCP `127.0.0.1:3306` (the instance holds other data too), with systemd socket
+    activation: `mariadb-socket.sh` (run by `install-keycloak.sh`) installs
+    `mariadb.socket.conf` as a `mariadb.socket` drop-in (the socket and `127.0.0.1:3306` only) and
+    switches over once. systemd holds both from `sockets.target` on (before cron) and while MariaDB
+    is stopped or restarts, so no other account binds them first; MariaDB then ignores
+    `bind-address` and `port` in `/etc/mysql`.
   - MariaDB Shell and `mariadb-restd` for all users in `/opt/<name>/<version>`, linked in
     `/usr/local/bin` (MariaDB Shell's release pinned in `setup-base.sh`; `install-restd.sh` takes a
     release tarball of `mariadb-corporation/rest-daemon` and its `SHA256SUMS`).
