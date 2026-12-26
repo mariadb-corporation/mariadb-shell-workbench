@@ -17,7 +17,14 @@
   `Input.dispatchKeyEvent` reach webviews, and `Page.captureScreenshot` shows them, unlike the
   Playwright Firefox. Key events sent this way skip the macOS app menu. The app shares `~/.theia` and
   `~/.mariadb-shell-agent` with a local browser IDE; `THEIA_CONFIG_DIR` and
-  `MARIADB_SHELL_AGENT_HOME` pointing to empty folders give it a fresh profile.
+  `MARIADB_SHELL_AGENT_HOME` pointing to empty folders give it a fresh profile, but not a fresh
+  layout: the saved layout is in the Local Storage of Electron's user data folder
+  (`~/Library/Application Support/MariaDB Shell Workbench` on macOS), so views stay collapsed or
+  hidden as they were saved. Playwright's `chromium.connectOverCDP` works too, but its locator
+  clicks fail on side bar tabs (the hidden zero-size tab copies Theia measures with carry the
+  titles; the visible activity bar tabs have none): click with `page.mouse` at coordinates.
+  `--log-level=debug` makes the backend log the PATH it took from the login shell ("Applied the
+  PATH of the login shell"); `ps eww <pid>` of the plugin host shows the PATH extensions get.
 - **Theia webviews and partitioned cookies cannot be tested in the Playwright Firefox build:** its
   service workers did not serve `theia-resource` requests (webviews blank) and it does not show
   partitioned cookies. Verify webviews and the iframe login in a real Firefox.
@@ -94,6 +101,12 @@
   Git Bash's GNU tar reads neither `.zip` nor `C:\` paths; the fetch script calls
   `%SystemRoot%\System32\tar.exe` (bsdtar). Ubuntu 22.04 runners keep the Linux packages on glibc
   2.35, near the bundled shell's 2.34.
+- **`THIRD-PARTY-NOTICES.txt` is regenerated from the local `plugins/`** (`npm run notices`, and every
+  `build:standalone`): locally built extensions put their versions and bundled packages into it.
+  Commit it only regenerated with the pinned extensions (a scratch worktree with
+  `scripts/fetch-extensions.mjs` and symlinks to both `node_modules`), and revert it after a local
+  standalone build. The script warns about nothing: compare its "Packages without a license file of
+  their own" section with the committed one after a dependency change.
 - **macOS signing is not electron-builder's (26.0.12):** with `--prepackaged` it packs an app into
   `.dmg`/`.zip` without signing it (it signs a non-App Store app only while packing); when it finds
   no identity it warns and goes on unsigned unless `forceCodeSigning`; `mac.identity` must not carry
