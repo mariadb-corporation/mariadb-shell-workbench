@@ -57,6 +57,10 @@ OLD=$(systemctl list-units 'mariadb-shell-workbench@*' --state=active --plain --
     [ -S "/run/mariadb-shell-workbench/ide.d/${user%.service}.sock" ] || echo "$unit"; done)
 [ -z "$OLD" ] || systemctl stop $OLD
 systemctl enable --now workbench-spawner.service
-systemctl restart workbench-spawner.service oauth2-proxy.service
-nginx -t -q && systemctl reload nginx
+# The spawner and nginx move to oauth2-proxy's socket before oauth2-proxy restarts (which also
+# replaces an oauth2-proxy of 26.12.1 and earlier, listening on a TCP port).
+systemctl restart workbench-spawner.service
+nginx -t -q
+systemctl reload nginx
+systemctl restart oauth2-proxy.service
 systemctl is-active workbench-spawner.service oauth2-proxy.service
