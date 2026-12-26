@@ -8,7 +8,8 @@ scripts of this folder.
 
 ```
 browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
-             /sso/     -> Keycloak 127.0.0.1:8080       (podman, data in the local MariaDB)
+             /sso/     -> Keycloak https://127.0.0.1:9443   (podman, data in the local MariaDB;
+                            nginx checks its certificate)
              /oauth2/  -> oauth2-proxy /run/oauth2-proxy/oauth2-proxy.sock   (podman)
              /         -> auth_request: workbench-spawner (/run/mariadb-shell-workbench/spawner.sock)
                             asks oauth2-proxy who is logged in, creates the Linux account at the
@@ -24,7 +25,8 @@ browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
 | `install-restd.sh` | - | MariaDB REST daemon from a release tarball (`/opt/mariadb-restd/<version>`), downloaded from the releases of `github.com/mariadb-corporation/rest-daemon` |
 | `setup-restd-proxy.sh` | `/etc/nginx/sites-available/restd-proxy`, `/etc/mariadb-restd/proxy.conf` | The users' REST daemons behind nginx under a host of their own (see "REST daemons") |
 | `setup-keycloak.sh` | - | Certificate for both names, Keycloak database, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
-| `keycloak.container` | `/etc/containers/systemd/` | Keycloak 26 under `/sso`, local cache (no cluster ports), 512 MB heap |
+| `keycloak.container` | `/etc/containers/systemd/` | Keycloak 26 under `/sso`, HTTPS only on the loopback, local cache (no cluster ports), 512 MB heap |
+| `keycloak-tls.sh` | `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's certificate from a CA of the server's own, its quadlet, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |
@@ -103,6 +105,13 @@ impersonate another user's REST service under `<rest-host>`; it reaches no Workb
   changes it, and only the user's IDE and nginx reach a socket in it. `publish` checks the moved
   file (a socket of the user's), or removes it and fails the start. Theia keeps listening on the
   moved socket; nginx and the spawner connect only to `ide.d`.
+- Keycloak listens with HTTPS only, on `127.0.0.1:9443` (and its management port 9000), with a
+  certificate for `keycloak.workbench.internal` from a CA that `keycloak-tls.sh` creates in
+  `/etc/mariadb-shell-workbench/keycloak-ca/` (root only). nginx verifies that certificate
+  (`proxy_ssl_verify`, that CA alone), and so do `kcadm` and the setup scripts' health check. The
+  key (`keycloak-tls/`) is `root:root 0440`: Keycloak's container user (1000, group 0) reads it,
+  no account on the host does. The certificate is renewed 30 days before it expires, at the next
+  run of `setup-workbench.sh`.
 - The spawner socket is `root:www-data 0660`: only nginx can ask it to create accounts or start IDEs.
 - nginx and the spawner reach oauth2-proxy through `/run/oauth2-proxy/oauth2-proxy.sock`, not a
   TCP port: the directory is `65532:www-data 2750` (created by the unit), so only root and

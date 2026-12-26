@@ -19,7 +19,9 @@
 - `deploy/Debian/` → the multi-user server (Debian 13 / Ubuntu 24.04; `FRAME_ANCESTORS` for consoles,
   kept in `/etc/mariadb-shell-workbench/frame-ancestors`): setup scripts in order (`setup-base.sh`,
   `install-restd.sh`, `setup-keycloak.sh`, `setup-keycloak-realm.sh <host> <user>...`,
-  `setup-restd-proxy.sh <rest-host>`), units, spawner, nginx and oauth2-proxy templates (`@HOST@`);
+  `setup-restd-proxy.sh <rest-host>`), units, spawner, nginx and oauth2-proxy templates (`@HOST@`),
+  `keycloak-tls.sh` (Keycloak's loopback certificate, quadlet and nginx snippet; run by
+  `setup-keycloak.sh` and both setups' `setup-workbench.sh`);
   `deploy-workbench.sh <host> [--no-build]` from the development machine (copies the tree and
   `plugins/mariadb.*`, builds in `/opt/mariadb-shell-workbench`, reinstalls units, nginx,
   oauth2-proxy). Secrets in `/etc/mariadb-shell-workbench/`.

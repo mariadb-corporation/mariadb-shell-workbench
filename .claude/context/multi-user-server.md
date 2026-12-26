@@ -70,6 +70,24 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
   - Keycloak 26 in podman under `/sso` (data in the local MariaDB, `KC_CACHE=local`: otherwise JGroups
     listens on all interfaces), realm `workbench`, login theme `mariadb-shell-workbench`. Its own browser flow
     `browser-otp` makes the code required (Keycloak's default asks only users who set one up).
+    Keycloak listens with HTTPS only (`KC_HTTP_ENABLED=false`), on `127.0.0.1:9443` and the
+    management port 9000 (which inherits the TLS settings); it has no Unix socket option.
+    `keycloak-tls.sh` (Debian's, also run by the Pi's `setup-workbench.sh`) owns it: a CA in
+    `/etc/mariadb-shell-workbench/keycloak-ca/` (root 0700, replaced when it would expire before
+    a new certificate), a certificate for `keycloak.workbench.internal` and `IP:127.0.0.1` in
+    `keycloak-tls/` (renewed 30 days before expiry, or when the key is missing or not the
+    certificate's), the quadlet, a restart only when one of them changed, and the wait for
+    readiness. The key is `root:root 0440`: the image's user is 1000 with group 0, so group 0
+    reads it through the bind mount and no host account owns it (on a Pi, 1000 is a person).
+    nginx reaches Keycloak through `/etc/nginx/snippets/workbench-keycloak.conf`, which the
+    script writes and all three vhosts (both setups, `setup-keycloak.sh`'s first one) `include`:
+    `proxy_ssl_verify` with that CA alone and `proxy_ssl_name` the certificate's name. kcadm
+    (`setup-keycloak-realm.sh`) gets a PKCS12 truststore built with the image's `keytool` and
+    passed to `config credentials --truststore`; it and the health check connect to
+    `https://127.0.0.1:...` (the IP is in the certificate): the management port answers 400 to
+    a `Host` header with the certificate's name. On an upgrade, the script points an old vhost's
+    `proxy_pass` to Keycloak's former plain port at the snippet (sed) once Keycloak is ready, so
+    running `setup-keycloak.sh` alone works too; `setup-workbench.sh` then writes the new vhost.
     No email anywhere: no mail server verifies one and oauth2-proxy fails the callback (500) on an
     unverified email, so the client has no `email` default scope, oauth2-proxy requests
     `openid profile` with `--oidc-email-claim=preferred_username`, and the user profile requires no

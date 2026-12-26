@@ -27,7 +27,10 @@ REALM=workbench
 CLIENT=mariadb-shell-workbench
 
 kc() { podman exec -i keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
-podman exec keycloak bash -c 'KC_CLI_PASSWORD=$KC_BOOTSTRAP_ADMIN_PASSWORD /opt/keycloak/bin/kcadm.sh config credentials --server http://127.0.0.1:8080/sso --realm master --user admin' >/dev/null
+# kcadm trusts only keycloak-tls.sh's CA (its truststore holds no secret, so its password is none).
+podman exec keycloak bash -c 'set -e; T=~/.keycloak/truststore.p12; mkdir -p ~/.keycloak; rm -f $T
+  keytool -importcert -noprompt -alias workbench-keycloak-ca -file /opt/keycloak/conf/tls/ca.crt -keystore $T -storetype PKCS12 -storepass truststore >/dev/null 2>&1
+  KC_CLI_PASSWORD=$KC_BOOTSTRAP_ADMIN_PASSWORD /opt/keycloak/bin/kcadm.sh config credentials --server https://127.0.0.1:9443/sso --realm master --user admin --truststore $T --trustpass truststore' >/dev/null
 
 if ! kc get "realms/$REALM" >/dev/null 2>&1; then
   kc create realms -f - <<EOF

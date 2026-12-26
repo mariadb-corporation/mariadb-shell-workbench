@@ -8,7 +8,8 @@ IDEs and spawner.
 
 ```
 browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
-             /sso/     -> Keycloak 127.0.0.1:8080       (podman, data in the local MariaDB)
+             /sso/     -> Keycloak https://127.0.0.1:9443   (podman, data in the local MariaDB;
+                            nginx checks its certificate)
              /         -> oauth2-proxy 127.0.0.1:4180   (podman, login, group workbench-users)
                        -> Theia 127.0.0.1:3000          (mariadb-shell-workbench.service, as <user>)
 ```

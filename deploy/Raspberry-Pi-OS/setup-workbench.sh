@@ -44,6 +44,9 @@ chown 65532:65532 "$CONF/oauth2-proxy/cookie-secret"
 chmod 400 "$CONF/oauth2-proxy/cookie-secret"
 sed "s/@HOST@/$HOST/g" "$HERE/oauth2-proxy.container" > /etc/containers/systemd/oauth2-proxy.container
 
+# Keycloak's certificate and quadlet, before the vhost that proxies to it with HTTPS.
+"$APP/deploy/Debian/keycloak-tls.sh"
+
 # nginx: the full vhost replaces the one setup-keycloak.sh wrote.
 sed -e "s/@HOST@/$HOST/g" -e "s|@FRAME_ANCESTORS@|$ANCESTORS|g" "$HERE/nginx-workbench.conf" \
   > /etc/nginx/sites-available/workbench
