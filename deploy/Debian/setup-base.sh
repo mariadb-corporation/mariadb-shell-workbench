@@ -31,7 +31,8 @@ if [ "${SSH_KEYS_ONLY:-yes}" = yes ] && [ ! -f /etc/ssh/sshd_config.d/00-workben
   [ -s "$ADMIN_HOME/.ssh/authorized_keys" ]; then
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' \
     > /etc/ssh/sshd_config.d/00-workbench.conf
-  sshd -t && systemctl reload ssh
+  # try-: a socket-activated sshd (Proxmox's Debian container template) has no running ssh.service
+  sshd -t && systemctl try-reload-or-restart ssh
 fi
 
 apt-get update -qq
