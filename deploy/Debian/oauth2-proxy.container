@@ -12,6 +12,7 @@ Image=quay.io/oauth2-proxy/oauth2-proxy:v7.15.5
 Network=host
 # The secrets are owned by the image's nonroot user (65532), mode 400.
 Volume=/etc/mariadb-shell-workbench/oauth2-proxy:/run/secrets/oauth2-proxy:ro,Z
+Volume=/run/oauth2-proxy:/run/oauth2-proxy
 # SameSite=None: a cloud console may show the IDE in an iframe, where every request is
 # cross-site and a Lax cookie would never be sent.
 # Access is decided by the user name and the group workbench-users, never by an email address:
@@ -20,9 +21,10 @@ Volume=/etc/mariadb-shell-workbench/oauth2-proxy:/run/secrets/oauth2-proxy:ro,Z
 # A login lasts 15 h (--cookie-expire, and the realm's session lengths in setup-keycloak-realm.sh);
 # every hour (--cookie-refresh, shorter than the realm's idle timeout) oauth2-proxy checks the
 # session with Keycloak, so a disabled user is out within the hour.
-Exec=--http-address=127.0.0.1:4180 \
+# No TCP port: nginx and the spawner connect to the socket ([Service] below), and oauth2-proxy
+# trusts X-Forwarded-* from any peer on it.
+Exec=--http-address=unix:///run/oauth2-proxy/oauth2-proxy.sock,mode=0660 \
      --reverse-proxy=true \
-     --trusted-proxy-ip=127.0.0.1 \
      --provider=keycloak-oidc \
      --oidc-issuer-url=https://@HOST@/sso/realms/workbench \
      --client-id=mariadb-shell-workbench \
@@ -47,6 +49,12 @@ Exec=--http-address=127.0.0.1:4180 \
      --cookie-expire=15h
 
 [Service]
+# The socket's directory, 65532:www-data 2750: only root and the image's user (an ID no Workbench
+# account gets, workbench-spawner.py's ID_RANGE) create files in it; the socket (0660, group www-data
+# from the setgid directory) takes connections from nginx and root only. A socket left by a crash
+# would fail the listen.
+ExecStartPre=/usr/bin/install -d -o 65532 -g www-data -m 2750 /run/oauth2-proxy
+ExecStartPre=/bin/rm -f /run/oauth2-proxy/oauth2-proxy.sock
 Restart=always
 
 [Install]

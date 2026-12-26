@@ -3,7 +3,8 @@
 [Back to the index](../PROJECT_CONTEXT.md)
 
 - **Request path:** browser (vendor console iframe, or the IDE directly) → nginx (TLS for `<host>`
-  and `webview.<host>`) → oauth2-proxy (`127.0.0.1:4180`, Keycloak realm `workbench`) → Theia
+  and `webview.<host>`) → oauth2-proxy (Keycloak realm `workbench`; `127.0.0.1:4180` on the Pi, a Unix socket on the
+  multi-user server) → Theia
   (`127.0.0.1:3000` on the Pi, a Unix socket per user on the multi-user server) → MariaDB extension →
   `mariadb-shell -- mcp start-server --transport=stdio --gui`, started lazily when a MariaDB view
   first asks for its contents.

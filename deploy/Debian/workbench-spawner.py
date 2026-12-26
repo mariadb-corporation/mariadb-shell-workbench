@@ -31,7 +31,8 @@ import sys
 import threading
 import time
 
-OAUTH2_PROXY = ("127.0.0.1", 4180)
+# See oauth2-proxy.container.
+OAUTH2_PROXY = "/run/oauth2-proxy/oauth2-proxy.sock"
 RUN_DIR = "/run/mariadb-shell-workbench"
 SOCKET = f"{RUN_DIR}/spawner.sock"
 # The IDEs' sockets, where nginx and the spawner connect: root:www-data 0750, only root changes it
@@ -42,7 +43,7 @@ GROUP = "workbench"
 NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 IDLE_SECONDS = int(os.environ.get("WORKBENCH_IDLE_MINUTES", "90")) * 60
 START_TIMEOUT = 120
-FORWARD = ("cookie", "authorization", "x-forwarded-for", "x-forwarded-proto",
+FORWARD = ("cookie", "authorization", "x-real-ip", "x-forwarded-for", "x-forwarded-proto",
            "x-forwarded-host", "x-forwarded-uri")
 # Accounts get IDs from 10000 on: below that, IDs of the first regular accounts (1000, ...) are
 # what container images run as (Keycloak's runs as 1000), and a user with the same ID could
@@ -209,6 +210,19 @@ def ensure_running(user):
     return False
 
 
+class UnixHTTPConnection(http.client.HTTPConnection):
+    """HTTP over a Unix socket."""
+
+    def __init__(self, path, timeout):
+        super().__init__("localhost", timeout=timeout)
+        self.socket_path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.socket_path)
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def address_string(self):
         return "nginx"
@@ -224,11 +238,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        conn = http.client.HTTPConnection(*OAUTH2_PROXY, timeout=15)
-        conn.request("GET", "/oauth2/auth",
-                     headers={k: v for k, v in self.headers.items() if k.lower() in FORWARD})
-        resp = conn.getresponse()
-        resp.read()
+        conn = UnixHTTPConnection(OAUTH2_PROXY, timeout=15)
+        try:
+            conn.request("GET", "/oauth2/auth",
+                         headers={k: v for k, v in self.headers.items() if k.lower() in FORWARD})
+            resp = conn.getresponse()
+            resp.read()
+        except OSError as e:
+            log(f"oauth2-proxy did not answer: {e}")
+            return self.reply(503)
+        finally:
+            conn.close()
         cookies = [("Set-Cookie", v) for k, v in resp.getheaders() if k.lower() == "set-cookie"]
         if resp.status != 202:
             return self.reply(resp.status, cookies)

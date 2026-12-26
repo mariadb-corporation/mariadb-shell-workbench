@@ -8,7 +8,7 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
   accounts created at the first login, Keycloak inside the server, every login with password and
   authenticator app code.
   - nginx `auth_request` → `workbench-spawner` (Python, root, on `/run/mariadb-shell-workbench/spawner.sock`,
-    `root:www-data 0660`) asks oauth2-proxy who is logged in, creates the account (home 0700,
+    `root:www-data 0660`) asks oauth2-proxy who is logged in (over its socket, below), creates the account (home 0700,
     `~/workspace`, group `workbench`; an existing account must be in that group, so `root` never
     maps), starts `mariadb-shell-workbench@<user>.service` and answers `X-Workbench-User`; nginx proxies to
     `/run/mariadb-shell-workbench/ide.d/<user>.sock`. TCP ports on the loopback would let any user
@@ -23,6 +23,19 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     accepts a connection on its socket: Theia leaves the socket file behind when it stops, and
     trusting the file sends a login after an idle stop to nginx's 503 page ("could not be
     started"). The unit's `ExecStopPost` removes `ide.d/<user>.sock`; the connection check stays the test.
+  - oauth2-proxy listens on no TCP port: nginx (`location /oauth2/`) and the spawner
+    (`OAUTH2_PROXY`, `UnixHTTPConnection`) reach it at `/run/oauth2-proxy/oauth2-proxy.sock`. The
+    directory is `65532:www-data 2750`, made by the quadlet's `ExecStartPre` `install -d` (which
+    also removes a socket a crash left, or the listen fails): only root and the image's user
+    create files in it (65532 is outside the accounts' `ID_RANGE`). The socket's mode comes from
+    oauth2-proxy's `--http-address=unix://<path>,mode=0660` (chmod after the bind, so the
+    container's umask does not matter), its group `www-data` from the setgid directory: nginx and
+    root connect, nobody else. oauth2-proxy trusts X-Forwarded-* from every peer on a Unix
+    socket (`isUnixSocketRemoteAddr`), so `--trusted-proxy-ip` has no effect there and is gone;
+    its log takes the client from X-Real-IP, which nginx sets on the auth subrequest and the
+    spawner forwards. `setup-workbench.sh` restarts the spawner and reloads nginx before it
+    restarts oauth2-proxy, so the old TCP-port oauth2-proxy of an upgrade holds its port until
+    nothing connects there any more. A spawner that cannot reach the socket answers 503.
   - Idle stop (`WORKBENCH_IDLE_MINUTES=90` in `workbench-spawner.service`): no heartbeat or
     activity measure; every 60 s the spawner asks `ss` whether anything is connected to an IDE's
     `theia.sock` (`ss` shows the address a socket was bound with, which the move to `ide.d`
