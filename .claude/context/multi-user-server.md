@@ -15,10 +15,11 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     with a terminal open another's IDE. Theia binds its socket (`THEIA_SOCKET`) in
     `/run/mariadb-shell-workbench/<user>/` (`<user>:www-data 2750`); nothing connects there. The
     unit's `ExecStartPost=+... workbench-spawner.py publish <user>` waits for the socket (the unit
-    is `Type=simple`), `rename()`s it into `ide.d` (`root:www-data 0750`, changed only by root; the
-    `.` keeps any user name from owning it, as `install -d` in `ExecStartPre` would), then checks
-    the new path with `lstat`: a socket of the user's uid, else removed and the start fails. Keep
-    the check after the move, on the root-owned path. The spawner answers only once the IDE
+    is `Type=simple`), `rename()`s it into `ide.d` (`root:www-data 0750`, created by an `ExecStartPre` `install -d`,
+    changed only by root; the `.` keeps any user name from owning it, as the per-user
+    `install -d` would), then checks the new path with `lstat`: a socket of the user's uid, else
+    removed and the start fails. Keep the check after the move, on the root-owned path. The
+    socket keeps Theia's owner and mode (`<user>:www-data`, `UMask=0007` in the setgid directory). The spawner answers only once the IDE
     accepts a connection on its socket: Theia leaves the socket file behind when it stops, and
     trusting the file sends a login after an idle stop to nginx's 503 page ("could not be
     started"). The unit's `ExecStopPost` removes `ide.d/<user>.sock`; the connection check stays the test.

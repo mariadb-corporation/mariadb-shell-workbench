@@ -81,6 +81,8 @@
 - **MariaDB Shell's releases are all prereleases,** so GitHub's `releases/latest/download/` answers 404:
   pin the tag. Without a `mariadb-shell` on the `PATH`, the MariaDB Shell extension installs its own
   `MINIMUM_SHELL_VERSION` (`vscode-extension/src/shell/constants.ts`) into every user's home.
+- **Theia exits with status 1 when systemd stops it,** so every stop or restart of an IDE unit logs
+  "Failed with result 'exit-code'". It is not a crash: an explicit stop never triggers `Restart=`.
 - **Starting a daemon in an SSH command without redirecting its output keeps the session open** (a
   restd `start.sh` uses a plain `&`); redirect or detach it.
 - **Comparing IDE memory:** take anon + swap of the unit's cgroup (`memory.stat`,

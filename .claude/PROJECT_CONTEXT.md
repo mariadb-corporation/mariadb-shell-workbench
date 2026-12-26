@@ -93,3 +93,9 @@ Read this index first, then only the files the task touches. Current state and n
    then open the downloaded `.dmg`'s app on a Mac with no prompt); sign for Windows (releases stay
    pre-releases either way); consider asar with the native modules and `plugins/` unpacked.
 8. Run `deploy/Raspberry-Pi-OS/` once on a fresh Raspberry Pi OS image.
+9. Optional, multi-user server: systemd socket activation in place of the spawner's `publish`
+   step. A template `.socket` unit (`ListenStream=` in `ide.d`, `SocketUser=root`,
+   `SocketGroup=www-data`) creates the IDE's socket where nginx connects, and the core patch
+   listens on the passed fd (`LISTEN_FDS`) instead of `THEIA_SOCKET`. Then a connect succeeds
+   before Theia accepts, so the spawner's readiness check needs another test (an HTTP probe), and
+   the idle stop matches the `ide.d` path in `ss`.
