@@ -15,6 +15,9 @@ CA=$CONF/keycloak-ca
 TLS=$CONF/keycloak-tls
 # The certificate's name (proxy_ssl_name); kcadm and the health check use its IP address.
 NAME=keycloak.workbench.internal
+# KC_HTTPS_PORT and KC_HTTP_MANAGEMENT_PORT in keycloak.container.
+PORT=843
+MANAGEMENT_PORT=844
 restart=${1:-}
 
 install -d -m 700 "$CONF" "$CA"
@@ -57,7 +60,7 @@ install -m 444 "$CA/ca.crt" "$TLS/ca.crt"
 install -d /etc/nginx/snippets
 cat > /etc/nginx/snippets/workbench-keycloak.conf <<EOF
 # Written by keycloak-tls.sh: Keycloak with HTTPS on the loopback, only with its own certificate.
-proxy_pass https://127.0.0.1:9443;
+proxy_pass https://127.0.0.1:$PORT;
 proxy_ssl_verify on;
 proxy_ssl_trusted_certificate $TLS/ca.crt;
 proxy_ssl_name $NAME;
@@ -72,7 +75,7 @@ fi
 
 # The management port (health) uses Keycloak's certificate too, and answers 400 to a Host header
 # with the certificate's name.
-ready() { curl -sf -o /dev/null --cacert "$CA/ca.crt" https://127.0.0.1:9000/sso/health/ready; }
+ready() { curl -sf -o /dev/null --cacert "$CA/ca.crt" https://127.0.0.1:$MANAGEMENT_PORT/sso/health/ready; }
 echo -n "waiting for Keycloak"
 for _ in $(seq 1 90); do ready && break; echo -n .; sleep 2; done
 ready || { echo " not ready; journalctl -u keycloak" >&2; exit 1; }
