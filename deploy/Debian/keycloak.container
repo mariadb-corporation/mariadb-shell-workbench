@@ -11,10 +11,12 @@ ContainerName=keycloak
 Image=quay.io/keycloak/keycloak:26.8.0
 # Runs as the image's user, UID 1000 on the host (no user namespace): an account with that ID could
 # signal Keycloak, so Workbench accounts get IDs from 10000 on (workbench-spawner.py).
-# Host network: reaches MariaDB on 127.0.0.1:3306 and listens on 127.0.0.1 only, with HTTPS on 9443
-# (and the management port 9000). Its certificate comes from keycloak-tls.sh's CA, which nginx
-# checks: no plain HTTP.
+# Host network: reaches MariaDB on 127.0.0.1:3306 and listens on 127.0.0.1 only, with HTTPS on 843
+# (and the management port 844). Its certificate comes from keycloak-tls.sh's CA, which nginx
+# checks: no plain HTTP. Ports below 1024, so no other account can bind them before Keycloak
+# starts: the image's user gets NET_BIND_SERVICE (ambient) and no other capability.
 Network=host
+AddCapability=NET_BIND_SERVICE
 # KC_HOSTNAME, KC_DB_PASSWORD, KC_BOOTSTRAP_ADMIN_*: written by setup-keycloak.sh (mode 600).
 EnvironmentFile=/etc/mariadb-shell-workbench/keycloak.env
 Environment=KC_DB=mariadb
@@ -22,7 +24,8 @@ Environment=KC_DB_URL=jdbc:mariadb://127.0.0.1:3306/keycloak
 Environment=KC_DB_USERNAME=keycloak
 Environment=KC_HTTP_ENABLED=false
 Environment=KC_HTTP_HOST=127.0.0.1
-Environment=KC_HTTPS_PORT=9443
+Environment=KC_HTTPS_PORT=843
+Environment=KC_HTTP_MANAGEMENT_PORT=844
 Environment=KC_HTTPS_CERTIFICATE_FILE=/opt/keycloak/conf/tls/tls.crt
 Environment=KC_HTTPS_CERTIFICATE_KEY_FILE=/opt/keycloak/conf/tls/tls.key
 Environment=KC_HTTP_RELATIVE_PATH=/sso

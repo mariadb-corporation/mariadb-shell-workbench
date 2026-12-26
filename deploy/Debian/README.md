@@ -8,7 +8,7 @@ scripts of this folder.
 
 ```
 browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
-             /sso/     -> Keycloak https://127.0.0.1:9443   (podman, data in the local MariaDB;
+             /sso/     -> Keycloak https://127.0.0.1:843    (podman, data in the local MariaDB;
                             nginx checks its certificate)
              /oauth2/  -> oauth2-proxy /run/oauth2-proxy/oauth2-proxy.sock   (podman)
              /         -> auth_request: workbench-spawner (/run/mariadb-shell-workbench/spawner.sock)
@@ -105,8 +105,9 @@ impersonate another user's REST service under `<rest-host>`; it reaches no Workb
   changes it, and only the user's IDE and nginx reach a socket in it. `publish` checks the moved
   file (a socket of the user's), or removes it and fails the start. Theia keeps listening on the
   moved socket; nginx and the spawner connect only to `ide.d`.
-- Keycloak listens with HTTPS only, on `127.0.0.1:9443` (and its management port 9000), with a
-  certificate for `keycloak.workbench.internal` from a CA that `keycloak-tls.sh` creates in
+- Keycloak listens with HTTPS only, on `127.0.0.1:843` and its management port 844 (below 1024,
+  so no other account binds them first; see `keycloak.container`), with a certificate for
+  `keycloak.workbench.internal` from a CA that `keycloak-tls.sh` creates in
   `/etc/mariadb-shell-workbench/keycloak-ca/` (root only). nginx verifies that certificate
   (`proxy_ssl_verify`, that CA alone), and so do `kcadm` and the setup scripts' health check. The
   key (`keycloak-tls/`) is `root:root 0440`: Keycloak's container user (1000, group 0) reads it,
