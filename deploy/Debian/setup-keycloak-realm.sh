@@ -27,8 +27,9 @@ REALM=workbench
 CLIENT=mariadb-shell-workbench
 
 kc() { podman exec -i keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
-# kcadm trusts only keycloak-tls.sh's CA (its truststore holds no secret, so its password is none).
-# "config truststore" keeps it for every later kcadm call; "config credentials --truststore" does not.
+# kcadm trusts only install-keycloak.sh's CA (its truststore holds no secret, so its password is
+# none). "config truststore" keeps it for every later kcadm call; "config credentials
+# --truststore" does not.
 podman exec keycloak bash -c 'set -e; T=~/.keycloak/truststore.p12; mkdir -p ~/.keycloak; rm -f $T
   keytool -importcert -noprompt -alias workbench-keycloak-ca -file /opt/keycloak/conf/tls/ca.crt -keystore $T -storetype PKCS12 -storepass truststore >/dev/null 2>&1
   /opt/keycloak/bin/kcadm.sh config truststore --trustpass truststore $T

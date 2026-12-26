@@ -26,7 +26,7 @@ browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
 | `setup-restd-proxy.sh` | `/etc/nginx/sites-available/restd-proxy`, `/etc/mariadb-restd/proxy.conf` | The users' REST daemons behind nginx under a host of their own (see "REST daemons") |
 | `setup-keycloak.sh` | - | Certificate for both names, Keycloak database and its password, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
 | `keycloak.container` | `/etc/containers/systemd/` | Keycloak 26 under `/sso`, HTTPS only on the loopback, local cache (no cluster ports), 512 MB heap |
-| `keycloak-tls.sh` | `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's certificate from a CA of the server's own, its database account, its quadlet, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
+| `install-keycloak.sh` | `/etc/containers/systemd/keycloak.container`, `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's quadlet, its database account, its certificate from a CA of the server's own, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |
@@ -107,7 +107,7 @@ impersonate another user's REST service under `<rest-host>`; it reaches no Workb
   moved socket; nginx and the spawner connect only to `ide.d`.
 - Keycloak listens with HTTPS only, on `127.0.0.1:843` and its management port 844 (below 1024,
   so no other account binds them first; see `keycloak.container`), with a certificate for
-  `keycloak.workbench.internal` from a CA that `keycloak-tls.sh` creates in
+  `keycloak.workbench.internal` from a CA that `install-keycloak.sh` creates in
   `/etc/mariadb-shell-workbench/keycloak-ca/` (root only). nginx verifies that certificate
   (`proxy_ssl_verify`, that CA alone), and so do `kcadm` and the setup scripts' health check. The
   key (`keycloak-tls/`) is `root:root 0440`: Keycloak's container user (1000, group 0) reads it,

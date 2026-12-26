@@ -1,14 +1,15 @@
 #!/bin/bash
+# Installs Keycloak's quadlet (keycloak.container) and what every deploy refreshes for it; the
+# database, its password, keycloak.env and the themes come from setup-keycloak.sh, run first.
 # Keycloak listens with HTTPS only, on 127.0.0.1, with a certificate from a small CA of this
 # server's own; nginx (proxy_ssl_verify) and kcadm trust that CA alone. This creates the CA
 # (keycloak-ca/, root only) and Keycloak's certificate (keycloak-tls/, renewed 30 days before it
 # expires) in /etc/mariadb-shell-workbench, writes the nginx snippet the vhosts include for /sso/,
-# creates the database account keycloak.container uses, installs keycloak.container, restarts
-# Keycloak when the certificate or the quadlet changed (always with --restart), and waits until it
-# is ready. Run as root by setup-keycloak.sh (after it wrote keycloak-db-password) and by
-# setup-workbench.sh of both setups. Idempotent.
+# creates the database account the quadlet uses, restarts Keycloak when the certificate or the
+# quadlet changed (always with --restart), and waits until it is ready. Run as root by
+# setup-keycloak.sh and by setup-workbench.sh of both setups. Idempotent.
 #
-#   ./keycloak-tls.sh [--restart]
+#   ./install-keycloak.sh [--restart]
 set -euo pipefail
 cd "$(dirname "$0")"
 CONF=/etc/mariadb-shell-workbench
@@ -60,7 +61,7 @@ install -m 444 "$CA/ca.crt" "$TLS/ca.crt"
 # How the vhosts reach Keycloak: "include snippets/workbench-keycloak.conf;" in location /sso/.
 install -d /etc/nginx/snippets
 cat > /etc/nginx/snippets/workbench-keycloak.conf <<EOF
-# Written by keycloak-tls.sh: Keycloak with HTTPS on the loopback, only with its own certificate.
+# Written by install-keycloak.sh: Keycloak's HTTPS on the loopback, only with its own certificate.
 proxy_pass https://127.0.0.1:$PORT;
 proxy_ssl_verify on;
 proxy_ssl_trusted_certificate $TLS/ca.crt;
