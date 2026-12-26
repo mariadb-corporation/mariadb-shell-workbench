@@ -3,11 +3,13 @@
 
 For each request nginx asks here first. The spawner asks oauth2-proxy who is logged in (forwarding
 the request's cookies), then makes sure that user's IDE runs and answers 202 with
-X-Workbench-User, which nginx uses to pick /run/mariadb-shell-workbench/<user>/theia.sock:
+X-Workbench-User, which nginx uses to pick /run/mariadb-shell-workbench/ide.d/<user>.sock:
 - a Keycloak user is accepted only under a valid Linux name; a Linux account that exists must be
   in group "workbench" (so "root" or "www-data" never map to a system account), a missing one is
   created (home 0700, no password, ~/workspace);
 - the IDE is mariadb-shell-workbench@<user>.service; the spawner waits for its socket;
+- Theia binds its socket in the user's own directory; the unit's ExecStartPost
+  ("workbench-spawner.py publish <user>") moves it into IDE_DIR;
 - an IDE with no connection and no request for WORKBENCH_IDLE_MINUTES (default 90) is stopped;
 - the user's sandboxes and REST daemons outlive their IDE: MariaDB Shell starts them detached, but
   they stay in the IDE's cgroup, and stopping the IDE ends its whole cgroup. Every minute, and from
@@ -23,6 +25,7 @@ import pwd
 import re
 import socket
 import socketserver
+import stat
 import subprocess
 import sys
 import threading
@@ -31,6 +34,10 @@ import time
 OAUTH2_PROXY = ("127.0.0.1", 4180)
 RUN_DIR = "/run/mariadb-shell-workbench"
 SOCKET = f"{RUN_DIR}/spawner.sock"
+# The IDEs' sockets, where nginx and the spawner connect: root:www-data 0750, only root changes it
+# (the IDE unit's ExecStartPre creates it). Its "." is in no user name (NAME), so no user's own
+# directory (ExecStartPre: RUN_DIR/<user>) can take its place.
+IDE_DIR = f"{RUN_DIR}/ide.d"
 GROUP = "workbench"
 NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 IDLE_SECONDS = int(os.environ.get("WORKBENCH_IDLE_MINUTES", "90")) * 60
@@ -61,8 +68,55 @@ def lock_for(user):
         return user_locks.setdefault(user, threading.Lock())
 
 
-def socket_path(user):
+def bound_path(user):
+    """Where Theia binds its socket (THEIA_SOCKET), in the user's own directory; nothing connects
+    to it by this path. The kernel keeps it as the socket's address after publish() moves it, so ss
+    still reports this path for its connections."""
     return f"{RUN_DIR}/{user}/theia.sock"
+
+
+def socket_path(user):
+    """The IDE's socket after publish()."""
+    return f"{IDE_DIR}/{user}.sock"
+
+
+def wait_until(check, timeout, interval):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if check():
+            return True
+        time.sleep(interval)
+    return False
+
+
+def is_socket(path):
+    try:
+        return stat.S_ISSOCK(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def publish(user):
+    """ExecStartPost of the IDE (root): moves Theia's socket into IDE_DIR, where Theia keeps
+    listening on it. Returns an exit code."""
+    uid = pwd.getpwnam(user).pw_uid
+    src, target = bound_path(user), socket_path(user)
+    # Type=simple: ExecStartPost starts before Theia has bound its socket.
+    if not wait_until(lambda: is_socket(src), START_TIMEOUT, 0.2):
+        log(f"{user}: no socket at {src}")
+        return 1
+    try:
+        os.rename(src, target)
+    except OSError as e:
+        log(f"{user}: could not move {src}: {e}")
+        return 1
+    # Checked where only root changes it, so what passes here is what nginx connects to.
+    st = os.lstat(target)
+    if not stat.S_ISSOCK(st.st_mode) or st.st_uid != uid:
+        log(f"{user}: refused {src}: not a socket of {user}'s")
+        os.unlink(target)
+        return 1
+    return 0
 
 
 def listening(user):
@@ -149,12 +203,9 @@ def ensure_running(user):
     if subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode != 0:
         log(f"starting {unit}")
         subprocess.run(["systemctl", "start", unit], check=True)
-    deadline = now + START_TIMEOUT
-    while time.time() < deadline:
-        if listening(user):
-            ready_until[user] = time.time() + 10
-            return True
-        time.sleep(0.5)
+    if wait_until(lambda: listening(user), now + START_TIMEOUT - time.time(), 0.5):
+        ready_until[user] = time.time() + 10
+        return True
     return False
 
 
@@ -202,6 +253,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
 def connected_sockets():
     out = subprocess.run(["ss", "-xHn", "state", "connected"], capture_output=True, text=True).stdout
+    # ss reports the address a socket was bound with, which a move does not change: bound_path().
     return {f for line in out.splitlines() for f in line.split() if f.endswith("/theia.sock")}
 
 
@@ -215,7 +267,7 @@ def reaper():
         for line in units.splitlines():
             user = line.split()[0][len("mariadb-shell-workbench@"):-len(".service")]
             adopt_daemons(user)
-            if socket_path(user) in busy:
+            if bound_path(user) in busy:
                 last_seen[user] = now
             elif now - last_seen.setdefault(user, now) > IDLE_SECONDS:
                 with lock_for(user):
@@ -236,7 +288,10 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["adopt"] and len(sys.argv) == 3 and NAME.match(sys.argv[2]):
-        adopt_daemons(sys.argv[2])
-    else:
+    commands = {"adopt": adopt_daemons, "publish": publish}
+    if len(sys.argv) == 3 and sys.argv[1] in commands and NAME.match(sys.argv[2]):
+        sys.exit(commands[sys.argv[1]](sys.argv[2]))
+    elif len(sys.argv) == 1:
         main()
+    else:
+        sys.exit(f"usage: {sys.argv[0]} [adopt|publish <user>]")
