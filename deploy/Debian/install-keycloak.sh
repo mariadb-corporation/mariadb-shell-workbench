@@ -5,8 +5,9 @@
 # server's own; nginx (proxy_ssl_verify) and kcadm trust that CA alone. This creates the CA
 # (keycloak-ca/, root only) and Keycloak's certificate (keycloak-tls/, renewed 30 days before it
 # expires) in /etc/mariadb-shell-workbench, writes the nginx snippet the vhosts include for /sso/,
-# creates the database account the quadlet uses, restarts Keycloak when the certificate or the
-# quadlet changed (always with --restart), and waits until it is ready. Run as root by
+# has systemd hold MariaDB's sockets (mariadb-socket.sh), creates the database account the quadlet
+# uses, restarts Keycloak when the certificate or the quadlet changed (always with --restart), and
+# waits until it is ready. Run as root by
 # setup-keycloak.sh and by setup-workbench.sh of both setups. Idempotent.
 #
 #   ./install-keycloak.sh [--restart]
@@ -21,6 +22,8 @@ NAME=keycloak.workbench.internal
 PORT=843
 MANAGEMENT_PORT=844
 restart=${1:-}
+
+./mariadb-socket.sh
 
 install -d -m 700 "$CONF" "$CA"
 # A new CA when there is none, or when it would expire before a certificate issued now (3650 days,
@@ -83,6 +86,9 @@ if ! cmp -s keycloak.container /etc/containers/systemd/keycloak.container; then
   systemctl daemon-reload
   restart=--restart
 fi
+# Keycloak stopped (a run of mariadb-socket.sh that stopped MariaDB and failed before starting it
+# again): start it, as nothing else here would.
+systemctl is-active -q keycloak || restart=--restart
 [ -z "$restart" ] || systemctl restart keycloak
 
 # The management port (health) uses Keycloak's certificate too, and answers 400 to a Host header
