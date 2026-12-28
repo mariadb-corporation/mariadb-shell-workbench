@@ -186,11 +186,13 @@ signed_by_team() {
 # files below <dir>, one per line, sorted: the signable ones, the object files among them, and
 # the executables among the signable ones. One `file` pass over the tree rather than one per
 # file; -F with a tab, since a path may hold ": ". Regular files only: a symlink is signed
-# through its target.
+# through its target. A universal binary is signed as one file: the lines `file` adds for each
+# of its architectures ("<path> (for architecture arm64):") are left out.
 list_macho() {
   local skip=()
   [ -z "${5:-}" ] || skip=(-not -path "$5")
-  find "$1" -type f ${skip[@]+"${skip[@]}"} -print0 | xargs -0 file -N -F $'\t' > "$WORK/file.out"
+  find "$1" -type f ${skip[@]+"${skip[@]}"} -print0 | xargs -0 file -N -F $'\t' \
+    | awk -F '\t' '$1 !~ / \(for architecture [^)]*\):$/' > "$WORK/file.out"
   awk -F '\t' '$2 ~ /Mach-O/ && $2 !~ /Mach-O[^:]* object/ { print $1 }' "$WORK/file.out" | sort > "$2"
   awk -F '\t' '$2 ~ /Mach-O[^:]* object/ { print $1 }' "$WORK/file.out" | sort > "$3"
   awk -F '\t' '$2 ~ /Mach-O/ && $2 !~ /Mach-O[^:]* object/ && $2 ~ /executable/ { print $1 }' "$WORK/file.out" | sort > "$4"
