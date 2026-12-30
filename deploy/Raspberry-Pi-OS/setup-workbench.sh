@@ -20,10 +20,7 @@ HOME_DIR=$(getent passwd "$USER_NAME" | cut -d: -f6)
 
 if [ "${3:-}" != "--no-build" ]; then
   systemctl stop mariadb-shell-workbench.service 2>/dev/null || true
-  cd "$APP"
-  npm ci --no-audit --no-fund
-  npm run download:plugins
-  NODE_OPTIONS=--max-old-space-size=4096 npm run build
+  "$APP/deploy/Debian/build-workbench.sh"
 fi
 
 [ -n "${FRAME_ANCESTORS+set}" ] && echo "$FRAME_ANCESTORS" > "$CONF/frame-ancestors"
@@ -47,6 +44,9 @@ sed "s/@HOST@/$HOST/g" "$HERE/oauth2-proxy.container" > /etc/containers/systemd/
 # Keycloak's quadlet, database account and certificate, before the vhost that proxies to it with
 # HTTPS.
 "$APP/deploy/Debian/install-keycloak.sh"
+
+# The certificate, renewed where it is due, and the snippet the vhost includes for it.
+"$APP/deploy/Debian/setup-certificate.sh" "$HOST"
 
 # nginx: the full vhost replaces the one setup-keycloak.sh wrote.
 sed -e "s/@HOST@/$HOST/g" -e "s|@FRAME_ANCESTORS@|$ANCESTORS|g" "$HERE/nginx-workbench.conf" \

@@ -10,7 +10,7 @@ VS Code extensions: the MariaDB Shell extension (its `.vsix` comes from the sepa
 formerly MariaDB Code / `mariadb-code`; checked out next to this one as `../mariadb-shell-agent`).
 It runs from a server of one's own behind nginx, oauth2-proxy and Keycloak: one IDE for one user on
 a Raspberry Pi (`deploy/Raspberry-Pi-OS/`), or one IDE per Linux user on a Debian or Ubuntu server
-(`deploy/Debian/`). It can be shown inside cloud vendor
+(`deploy/Debian/`, also as a Proxmox LXC template, `deploy/Proxmox/`). It can be shown inside cloud vendor
 consoles by userscripts, and also builds as a desktop app (Electron, `electron/`,
 `npm run build:standalone`) with both extensions bundled.
 
@@ -44,6 +44,9 @@ Read this index first, then only the files the task touches. Current state and n
   daemon.
 - REST daemons behind nginx on a REST host of their own work end to end in Firefox; the REST tools'
   TLS proxy mode is in MariaDB Shell from 26.11.
+- The Proxmox template (`deploy/Proxmox/`) works end to end without a browser: a container made from it is
+  configured by one command, two users sign in with an authenticator app code, each sees only
+  their own files, and everything is back after a reboot.
 - `deploy/Raspberry-Pi-OS/` has never been run end to end on a fresh image.
 - Desktop app: built in CI for macOS arm64/x64, Linux x64/arm64 and Windows x64/arm64 and published
   as GitHub pre-releases (`gh release list`). A local macOS arm64 build starts with the bundled
@@ -76,9 +79,9 @@ Read this index first, then only the files the task touches. Current state and n
    the notices with the pinned extensions (see `context/gotchas.md`).
 3. MariaDB Shell Agent: bridge the Web Shell's WebSockets if the terminal or live-browser features are
    needed (`mariadb-shell-agent` work).
-4. Raise `setup-base.sh`'s default `MARIADB_SHELL_TAG` to a 26.11 release (it carries the REST tools'
-   proxy mode, and the MariaDB Shell extension's `MINIMUM_SHELL_VERSION` is above the current
-   default, so users would get the extension's own copy in their homes instead).
+4. The Proxmox template: publish it with the releases (CI has no Proxmox host to build it on), and use
+   it for the management node of mariadb-shell-plugins' topology manager, which also puts the
+   project file and an SSH key of its own on that node.
 5. Sandboxes and REST daemons as systemd services of their own on the multi-user server (one per
    user and deployment, `Restart=on-failure`, started at boot), so web apps served from them
    survive reboots and crashes; today the spawner only moves them out of the IDE's cgroup. Needs
