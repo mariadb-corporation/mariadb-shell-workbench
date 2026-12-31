@@ -117,15 +117,22 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     required (without it systemd runs degraded: its `/tmp`, `/run/lock` and mqueue mounts fail).
     `keyctl` is not: podman runs Keycloak and oauth2-proxy with `keyring = false` in a
     `/etc/containers/containers.conf.d/` file. `setup-base.sh` makes no swap file in a container
-    (the host gives it swap; 8 GB of RAM do without) and reloads sshd with `try-reload-or-restart`
-    (the template's sshd is socket-activated, so `ssh.service` is not running). Without a public
-    name, a certificate placed in `/etc/letsencrypt/live/<host>/` (`fullchain.pem`, `privkey.pem`)
-    makes `setup-keycloak.sh` skip certbot; oauth2-proxy, which reaches Keycloak at
-    `https://<host>/sso`, then trusts its CA through a quadlet drop-in
-    (`oauth2-proxy.container.d/*.conf`: a `Volume=` with the CA and
-    `Environment=OAUTH2_PROXY_PROVIDER_CA_FILES=...`), and `<host>` and `webview.<host>` resolve
-    to the container's own address in its `/etc/hosts` (both containers use `Network=host`).
+    (the host gives it swap; 8 GB of RAM do without) and restarts sshd with `try-restart`: the
+    template's sshd is socket-activated, so `ssh.service` may not run, and a reload makes a running one
+    lose the port and fail.
     The template lacks `rsync` (for `deploy-workbench.sh`) and every locale but `C`.
+  - The site's certificate (`setup-certificate.sh`; the kind is kept in
+    `/etc/mariadb-shell-workbench/certificate`): `letsencrypt`, `own` or `files`. The vhosts include
+    `snippets/workbench-tls.conf` and know no kind. With `own` and `files`, `tls/ca.crt` is the CA
+    oauth2-proxy trusts, which reaches Keycloak at `https://<host>/sso` (lines added to its
+    quadlet, as its image knows the public CAs only and podman 4's quadlet reads no drop-ins), and both names lead to
+    127.0.0.1 in `/etc/hosts` where they do not resolve. The own CA is limited to `<host>` by name
+    constraints, which must exclude IP addresses too (a kind of name not listed is unlimited), so another host name gets a new CA, which browsers have to trust again.
+  - Proxmox template (`deploy/Proxmox/`): `build-template.sh` works through `pct exec`, so the build
+    container needs no SSH key or known address; `vzdump`'s archive serves as the template.
+    `pct exec` has no `/usr/local/bin` in its PATH. The empty `/etc/machine-id` makes a container's
+    first boot apply systemd's presets, which enables installed services again: disabling one in
+    the template has no effect. Proxmox makes the SSH host keys when it creates a container.
   - Framed by a console: `frame-ancestors` for both host names (the webview host also allows the
     IDE's origin), `SameSite=None` for oauth2-proxy's cookie and `theia-connection-token`, the
     realm's CSP without X-Frame-Options.

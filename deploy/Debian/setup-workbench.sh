@@ -17,10 +17,7 @@ CONF=/etc/mariadb-shell-workbench
 
 if [ "${2:-}" != "--no-build" ]; then
   systemctl stop 'mariadb-shell-workbench@*' 2>/dev/null || true
-  cd "$APP"
-  npm ci --no-audit --no-fund
-  npm run download:plugins
-  NODE_OPTIONS=--max-old-space-size=4096 npm run build
+  "$HERE/build-workbench.sh"
 fi
 
 [ -n "${FRAME_ANCESTORS+set}" ] && echo "$FRAME_ANCESTORS" > "$CONF/frame-ancestors"
@@ -46,6 +43,9 @@ sed "s/@HOST@/$HOST/g" "$HERE/oauth2-proxy.container" > /etc/containers/systemd/
 # Keycloak's quadlet, database account and certificate (an install of 26.12.1 or earlier gets HTTPS
 # here, restarting Keycloak), before the vhost that proxies to it with HTTPS.
 "$HERE/install-keycloak.sh"
+
+# The certificate, renewed where it is due, and the snippet the vhost includes for it.
+"$HERE/setup-certificate.sh" "$HOST"
 
 # nginx: the full vhost replaces the one setup-keycloak.sh wrote.
 sed -e "s/@HOST@/$HOST/g" -e "s|@FRAME_ANCESTORS@|$ANCESTORS|g" "$HERE/nginx-workbench.conf" \

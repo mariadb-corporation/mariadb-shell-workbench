@@ -6,7 +6,7 @@
 set -euo pipefail
 
 NODE_VERSION=${NODE_VERSION:-v24.22.1}
-MARIADB_SHELL_TAG=${MARIADB_SHELL_TAG:-v26.10.4}
+MARIADB_SHELL_TAG=${MARIADB_SHELL_TAG:-v26.12.2}
 SWAP_SIZE=${SWAP_SIZE:-4G}
 export DEBIAN_FRONTEND=noninteractive
 
@@ -25,14 +25,16 @@ fi
 # SSH with keys only: Workbench accounts have no password, and the server is scanned all day.
 # 00- sorts first, and sshd keeps the first value it reads (cloud-init's drop-in may say yes).
 # Only where the account running this logs in with a key already (a Raspberry Pi set up with a
-# password would lock its user out otherwise); SSH_KEYS_ONLY=no leaves sshd alone.
+# password would lock its user out otherwise); SSH_KEYS_ONLY=no leaves sshd alone, always does it
+# without a key (a template, whose containers get theirs later).
 ADMIN_HOME=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
-if [ "${SSH_KEYS_ONLY:-yes}" = yes ] && [ ! -f /etc/ssh/sshd_config.d/00-workbench.conf ] &&
-  [ -s "$ADMIN_HOME/.ssh/authorized_keys" ]; then
+if [ "${SSH_KEYS_ONLY:-yes}" != no ] && [ ! -f /etc/ssh/sshd_config.d/00-workbench.conf ] &&
+  { [ "${SSH_KEYS_ONLY:-}" = always ] || [ -s "$ADMIN_HOME/.ssh/authorized_keys" ]; }; then
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' \
     > /etc/ssh/sshd_config.d/00-workbench.conf
-  # try-: a socket-activated sshd (Proxmox's Debian container template) has no running ssh.service
-  sshd -t && systemctl try-reload-or-restart ssh
+  # Not a reload: sshd loses the port when systemd's ssh.socket holds it (Proxmox's Debian container
+  # template). Open sessions survive the restart. try-: there, ssh.service may also not be running.
+  sshd -t && systemctl try-restart ssh
 fi
 
 apt-get update -qq

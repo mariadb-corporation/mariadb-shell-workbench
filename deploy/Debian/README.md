@@ -2,12 +2,12 @@
 
 One MariaDB Shell Workbench per Linux user, started on demand, behind a Keycloak login with an
 authenticator app code for every login. For a server on Debian 13 or Ubuntu 24.04, arm64 or x86_64,
-with a public DNS name; 4 GB of RAM hold about two working users (an IDE needs about 1.3 GB).
+with a public DNS name or without one ([Certificates](#certificates)); 4 GB of RAM hold about two working users (an IDE needs about 1.3 GB).
 The Raspberry Pi OS setup (`../Raspberry-Pi-OS/`, one user) uses the base, Keycloak and REST
 scripts of this folder.
 
 ```
-browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
+browser -> nginx :443  <host>, webview.<host>        (see Certificates)
              /sso/     -> Keycloak https://127.0.0.1:843    (podman, data in the local MariaDB
                             through its Unix socket; nginx checks its certificate)
              /oauth2/  -> oauth2-proxy /run/oauth2-proxy/oauth2-proxy.sock   (podman)
@@ -24,11 +24,13 @@ browser -> nginx :443  <host>, webview.<host>        (Let's Encrypt)
 | `setup-base.sh` | - | Swap, nginx, certbot, podman, MariaDB server, ripgrep, build tools, Node 24, MariaDB Shell (`/opt/mariadb-shell/<version>`) |
 | `install-restd.sh` | - | MariaDB REST daemon from a release tarball (`/opt/mariadb-restd/<version>`), downloaded from the releases of `github.com/mariadb-corporation/rest-daemon` |
 | `setup-restd-proxy.sh` | `/etc/nginx/sites-available/restd-proxy`, `/etc/mariadb-restd/proxy.conf` | The users' REST daemons behind nginx under a host of their own (see "REST daemons") |
-| `setup-keycloak.sh` | - | Certificate for both names, Keycloak database and its password, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
+| `setup-certificate.sh` | `/etc/nginx/snippets/workbench-tls.conf`, `/etc/mariadb-shell-workbench/tls/`, `own-ca/` | The certificate for both names (see "Certificates"); run by `setup-keycloak.sh` and `setup-workbench.sh` |
+| `setup-keycloak.sh` | - | Keycloak database and its password, Keycloak, login theme (`keycloak-theme/`, on MariaDB Shell's `mariadb-mcp`), first nginx vhost |
 | `keycloak.container` | `/etc/containers/systemd/` | Keycloak 26 under `/sso`, HTTPS only on the loopback, local cache (no cluster ports), 512 MB heap |
 | `mariadb-socket.sh`, `mariadb.socket.conf` | `/etc/systemd/system/mariadb.socket.d/workbench.conf` | MariaDB with systemd socket activation, loopback only (run by `install-keycloak.sh`) |
 | `install-keycloak.sh` | `/etc/containers/systemd/keycloak.container`, `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's quadlet, its database account, its certificate from a CA of the server's own, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
+| `build-workbench.sh` | - | The build itself, run by `setup-workbench.sh` |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |
 | `mariadb-shell-workbench@.service` | `/etc/systemd/system/` | One IDE per user: socket, sandbox, memory and CPU limits, `dev@mariadb` install |
@@ -75,6 +77,36 @@ allowed to frame the IDE and the login page. Set `FRAME_ANCESTORS` (space-separa
 FRAME_ANCESTORS="https://console.example.com" ./setup-keycloak-realm.sh <host>
 FRAME_ANCESTORS="https://console.example.com" deploy/Debian/deploy-workbench.sh <host> --no-build
 ```
+
+## Certificates
+
+`CERTIFICATE`, set once for `setup-keycloak.sh`, chooses the certificate for `<host>` and
+`webview.<host>`; `/etc/mariadb-shell-workbench/certificate` keeps the choice.
+
+| `CERTIFICATE` | For | Renewal |
+| --- | --- | --- |
+| `letsencrypt` (default) | A public DNS name, with port 80 reachable | By certbot |
+| `own` | A server without a public name: a CA of its own, made there | By `workbench-certificate.timer`, 60 days before it ends |
+| `files` | A certificate of your organization's CA, or any other: `TLS_CERT` (with its chain), `TLS_KEY`, and `TLS_CA` unless a public CA issued it | Yours: `TLS_CERT=... TLS_KEY=... ./setup-certificate.sh <host>` |
+
+```sh
+CERTIFICATE=own ./setup-keycloak.sh workbench.lan
+```
+
+With `own` and `files`, both names have to lead to the server on each user's machine: through your
+network's DNS, or a line in its `/etc/hosts` (`<address> <host> webview.<host>`). An IP address
+instead of a name does not work, as extension views need the second name.
+
+With `own`, every browser has to trust the CA once. Copy it over SSH, not from a web page, and
+import it (Firefox: Settings > Certificates > Authorities; macOS: Keychain Access; Windows:
+Trusted Root Certification Authorities):
+
+```sh
+scp root@<server>:/etc/mariadb-shell-workbench/own-ca/ca.crt workbench-ca.crt
+```
+
+The CA is limited to `<host>` and the names below it, and signs for no IP address, so trusting it lets nobody impersonate other
+sites. Its key stays on the server. `setup-restd-proxy.sh` still needs Let's Encrypt.
 
 ## REST daemons
 

@@ -7,36 +7,23 @@
 # Shell that setup-base.sh installed, or from MARIADB_MCP_THEME=<folder> for a newer one (the
 # mcp_plugin/keycloak-theme/mariadb-mcp folder of mariadb-shell-plugins).
 #
-#   ./setup-keycloak.sh <host>
+#   [CERTIFICATE=letsencrypt|own|files] ./setup-keycloak.sh <host>      # see setup-certificate.sh
 set -euo pipefail
 HOST=${1:?usage: $0 <host>}
 # A relative MARIADB_MCP_THEME is relative to where this was started.
 [ -n "${MARIADB_MCP_THEME:-}" ] && MARIADB_MCP_THEME=$(realpath "$MARIADB_MCP_THEME")
+# Relative paths are relative to where this was started.
+for name in TLS_CERT TLS_KEY TLS_CA; do
+  [ -z "${!name:-}" ] || export "$name=$(realpath "${!name}")"
+done
 cd "$(dirname "$0")"
 CONF=/etc/mariadb-shell-workbench
 install -d -m 700 "$CONF"
 
 rand() { openssl rand -hex 24; }
 
-# --- TLS: port-80 vhost for the ACME challenge, then one certificate for both names.
-install -d /var/www/acme
-cat > /etc/nginx/sites-available/workbench-http <<EOF
-server {
-    listen 80;
-    listen [::]:80;
-    server_name $HOST webview.$HOST;
-    location /.well-known/acme-challenge/ { root /var/www/acme; }
-    location / { return 301 https://\$host\$request_uri; }
-}
-EOF
-ln -sf ../sites-available/workbench-http /etc/nginx/sites-enabled/workbench-http
-rm -f /etc/nginx/sites-enabled/default
-nginx -t -q && systemctl reload nginx
-if [ ! -d "/etc/letsencrypt/live/$HOST" ]; then
-  certbot certonly --webroot -w /var/www/acme -d "$HOST" -d "webview.$HOST" \
-    --non-interactive --agree-tos --register-unsafely-without-email \
-    --deploy-hook "systemctl reload nginx"
-fi
+# --- The certificate for both names (CERTIFICATE=own without a public name: see the script).
+./setup-certificate.sh "$HOST"
 
 # --- Keycloak database in the local MariaDB server (its account: install-keycloak.sh).
 [ -f "$CONF/keycloak-db-password" ] || { rand > "$CONF/keycloak-db-password"; chmod 600 "$CONF/keycloak-db-password"; }
@@ -65,8 +52,7 @@ server {
     listen [::]:443 ssl;
     http2 on;
     server_name $HOST;
-    ssl_certificate     /etc/letsencrypt/live/$HOST/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/$HOST/privkey.pem;
+    include snippets/workbench-tls.conf;
     location /sso/ {
         include snippets/workbench-keycloak.conf;
         proxy_set_header Host \$host;
