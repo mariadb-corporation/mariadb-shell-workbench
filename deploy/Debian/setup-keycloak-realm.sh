@@ -117,6 +117,12 @@ kc update "realms/$REALM" -s ssoSessionIdleTimeout=54000 -s ssoSessionMaxLifespa
 jq -n --arg csp "$CSP" '{browserSecurityHeaders: {contentSecurityPolicy: $csp, xFrameOptions: ""}}' |
   kc update "realms/$REALM" -f -
 
+# Where a login may lead back to: the host name can change from one run to the next.
+CLIENT_ID=$(kc get clients -r "$REALM" -q clientId="$CLIENT" | jq -r '.[0].id')
+jq -n --arg url "https://$HOST" '{rootUrl: $url, redirectUris: [$url + "/oauth2/callback"], webOrigins: [$url],
+    attributes: {"post.logout.redirect.uris": ($url + "/*")}}' |
+  kc update "clients/$CLIENT_ID" -r "$REALM" --merge -f -
+
 GROUP_ID=$(kc get groups -r "$REALM" -q search=workbench-users | jq -r '.[0].id')
 install -m 600 /dev/null "$CONF/initial-passwords.new"
 [ -f "$CONF/initial-passwords" ] && cat "$CONF/initial-passwords" > "$CONF/initial-passwords.new"
