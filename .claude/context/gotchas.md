@@ -34,6 +34,9 @@
   Theia numbers view-container icon classes by load order and keeps the old numbers in the saved
   layout). Diagnose by reading `mariadb.connectionsView` from Theia's ContextKeyService and the
   `plugin-view-data` widget via `window.theia.container` before suspecting the extension.
+- **MariaDB Shell ends with "Access denied" (1045) before it does anything:** it logs in to a server
+  that `/etc/mysql` names for all clients, also as the extension's MCP server, and only root has an
+  account in the server's own MariaDB. `setup-base.sh` takes that `socket` line out.
 - **socket.io 403s** (oauth2-proxy log): missing `THEIA_HOSTS`, or a tab holding a stale
   `theia-connection-token` from before a Theia restart — reload the tab.
 - **A few "Failed to initialise" in oauth2-proxy's log at boot are normal:** its OIDC discovery
