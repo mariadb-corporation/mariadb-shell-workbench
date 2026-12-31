@@ -10,6 +10,7 @@ scripts of this folder.
 browser -> nginx :443  <host>, webview.<host>        (see Certificates)
              /sso/     -> Keycloak https://127.0.0.1:843    (podman, data in the local MariaDB
                             through its Unix socket; nginx checks its certificate)
+             /grafana/ -> Grafana http://127.0.0.1:845, if there is one, for who may use the Workbench
              /oauth2/  -> oauth2-proxy /run/oauth2-proxy/oauth2-proxy.sock   (podman)
              /         -> auth_request: workbench-spawner (/run/mariadb-shell-workbench/spawner.sock)
                             asks oauth2-proxy who is logged in, creates the Linux account at the
@@ -30,6 +31,8 @@ browser -> nginx :443  <host>, webview.<host>        (see Certificates)
 | `mariadb-socket.sh`, `mariadb.socket.conf` | `/etc/systemd/system/mariadb.socket.d/workbench.conf` | MariaDB with systemd socket activation, loopback only (run by `install-keycloak.sh`) |
 | `install-keycloak.sh` | `/etc/containers/systemd/keycloak.container`, `/etc/mariadb-shell-workbench/keycloak-ca/`, `keycloak-tls/`, `/etc/nginx/snippets/workbench-keycloak.conf` | Keycloak's quadlet, its database account, its certificate from a CA of the server's own, a restart when either changed (run by `setup-keycloak.sh` and `setup-workbench.sh`) |
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
+| `set-users.sh` | - | Makes users, takes their access away or gives it back, and sets the managers (see "Users") |
+| `keycloak-login.sh` | - | Sourced by the two above: `kcadm`, logged in |
 | `build-workbench.sh` | - | The build itself, run by `setup-workbench.sh` |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |
@@ -40,7 +43,7 @@ browser -> nginx :443  <host>, webview.<host>        (see Certificates)
 | `keycloak-theme/mariadb-shell-workbench/` | `/etc/mariadb-shell-workbench/keycloak-themes/` | The login page's texts, on MariaDB Shell's `mariadb-mcp` theme |
 
 Secrets live in `/etc/mariadb-shell-workbench/` (root, mode 600): Keycloak's database and bootstrap
-admin passwords, the client secret, the initial passwords of the users the realm script created.
+admin passwords, the client secret, the initial passwords of the users `set-users.sh` created.
 They never appear on a command line: other users on the server can read process lists.
 
 ## Setup
@@ -77,6 +80,24 @@ allowed to frame the IDE and the login page. Set `FRAME_ANCESTORS` (space-separa
 FRAME_ANCESTORS="https://console.example.com" ./setup-keycloak-realm.sh <host>
 FRAME_ANCESTORS="https://console.example.com" deploy/Debian/deploy-workbench.sh <host> --no-build
 ```
+
+## Users
+
+```sh
+./set-users.sh alice bob                       # new users, each with a first password
+./set-users.sh --disable "bob"                 # out at once
+./set-users.sh bob                             # back in, with the password and app bob had
+./set-users.sh --managers "alice"              # exactly these are managers
+```
+
+- **Disabled** means: refused at the next request (`/etc/mariadb-shell-workbench/disabled-users`,
+  which the spawner reads each time; Keycloak alone would take up to an hour, until oauth2-proxy asks
+  it again), disabled in Keycloak with the sessions ended, the Linux account expired, and every
+  process of the user killed, sandboxes and REST daemons included. Files stay. Running the setup
+  again does not let them back in. On Raspberry Pi OS, which has no spawner, only Keycloak's part
+  applies: a login still open there ends within the hour.
+- **Managers** are the Keycloak group `workbench-managers`. The Workbench itself gives them nothing;
+  it is for tools of the server that check it.
 
 ## Certificates
 
@@ -149,6 +170,10 @@ impersonate another user's REST service under `<rest-host>`; it reaches no Workb
 - MariaDB listens on `127.0.0.1:3306` and its socket only, through systemd socket activation
   (`mariadb-socket.sh`): systemd holds both, also while MariaDB restarts, so no other account binds
   them first; `bind-address` in `/etc/mysql` no longer applies.
+- `/grafana/` is for a Grafana without a login of its own on port 845, such as MariaDB Shell's `dba`
+  plugin sets up on a management node; without one, nginx says so. The page has the IDE's origin, so
+  its port is below 1024: no user can listen there. nginx passes neither the login cookie nor an
+  `Authorization` header on to it.
 - The spawner socket is `root:www-data 0660`: only nginx can ask it to create accounts or start IDEs.
 - nginx and the spawner reach oauth2-proxy through `/run/oauth2-proxy/oauth2-proxy.sock`, not a
   TCP port: the directory is `65532:www-data 2750` (created by the unit), so only root and

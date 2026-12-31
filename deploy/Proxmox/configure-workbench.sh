@@ -1,6 +1,6 @@
 #!/bin/bash
 # Configures the Workbench in a container made from the template (build-template.sh). Run as root there.
-# Idempotent. To add users, ../Debian/setup-keycloak-realm.sh alone does it, without a restart.
+# Idempotent. To add users, ../Debian/set-users.sh alone does it, without a restart.
 #
 #   [CERTIFICATE=own|files|letsencrypt] configure-workbench <host> <user>...
 #
