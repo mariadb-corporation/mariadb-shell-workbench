@@ -41,5 +41,5 @@ host, `pct exec <id> --` needs the full path, `/usr/local/sbin/configure-workben
 More users later, without a restart:
 
 ```sh
-/opt/mariadb-shell-workbench/deploy/Debian/setup-keycloak-realm.sh workbench.lan carol
+/opt/mariadb-shell-workbench/deploy/Debian/set-users.sh carol
 ```

@@ -7,8 +7,8 @@
 #   on the server);
 # - client mariadb-shell-workbench for oauth2-proxy (secret in /etc/mariadb-shell-workbench, mode 600) with
 #   audience and groups mappers; group workbench-users (oauth2-proxy --allowed-group);
-# - the users given as arguments, in that group, with a temporary password and an authenticator app
-#   to set up at first login. New users' passwords: /etc/mariadb-shell-workbench/initial-passwords.
+# - the users given as arguments, in that group (set-users.sh, which alone does for users later);
+#   one who exists is left as they are, also when disabled.
 # Secrets reach kcadm through stdin or the environment, never the command line (other users on
 # the server can read process lists).
 #
@@ -23,17 +23,10 @@ CONF=/etc/mariadb-shell-workbench
 [ -n "${FRAME_ANCESTORS+set}" ] && echo "$FRAME_ANCESTORS" > "$CONF/frame-ancestors"
 ANCESTORS=$(cat "$CONF/frame-ancestors" 2>/dev/null || true)
 CSP="frame-src 'self'; frame-ancestors 'self' https://$HOST${ANCESTORS:+ $ANCESTORS}; object-src 'none';"
-REALM=workbench
 CLIENT=mariadb-shell-workbench
 
-kc() { podman exec -i keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
-# kcadm trusts only install-keycloak.sh's CA (its truststore holds no secret, so its password is
-# none). "config truststore" keeps it for every later kcadm call; "config credentials
-# --truststore" does not.
-podman exec keycloak bash -c 'set -e; T=~/.keycloak/truststore.p12; mkdir -p ~/.keycloak; rm -f $T
-  keytool -importcert -noprompt -alias workbench-keycloak-ca -file /opt/keycloak/conf/tls/ca.crt -keystore $T -storetype PKCS12 -storepass truststore >/dev/null 2>&1
-  /opt/keycloak/bin/kcadm.sh config truststore --trustpass truststore $T
-  KC_CLI_PASSWORD=$KC_BOOTSTRAP_ADMIN_PASSWORD /opt/keycloak/bin/kcadm.sh config credentials --server https://127.0.0.1:$KC_HTTPS_PORT/sso --realm master --user admin' >/dev/null
+. "$(dirname "$(readlink -f "$0")")/keycloak-login.sh"
+kc_login
 
 if ! kc get "realms/$REALM" >/dev/null 2>&1; then
   kc create realms -f - <<EOF
@@ -123,25 +116,4 @@ jq -n --arg url "https://$HOST" '{rootUrl: $url, redirectUris: [$url + "/oauth2/
     attributes: {"post.logout.redirect.uris": ($url + "/*")}}' |
   kc update "clients/$CLIENT_ID" -r "$REALM" --merge -f -
 
-GROUP_ID=$(kc get groups -r "$REALM" -q search=workbench-users | jq -r '.[0].id')
-install -m 600 /dev/null "$CONF/initial-passwords.new"
-[ -f "$CONF/initial-passwords" ] && cat "$CONF/initial-passwords" > "$CONF/initial-passwords.new"
-for USER in "$@"; do
-  if [ "$(kc get users -r "$REALM" -q username="$USER" -q exact=true | jq length)" != 0 ]; then
-    echo "user $USER exists"; continue
-  fi
-  PW=$(openssl rand -base64 18)
-  kc create users -r "$REALM" -f - <<EOF
-{
-  "username": "$USER",
-  "enabled": true,
-  "requiredActions": ["UPDATE_PASSWORD", "CONFIGURE_TOTP"],
-  "credentials": [{ "type": "password", "value": "$PW", "temporary": true }]
-}
-EOF
-  USER_ID=$(kc get users -r "$REALM" -q username="$USER" -q exact=true | jq -r '.[0].id')
-  kc update "users/$USER_ID/groups/$GROUP_ID" -r "$REALM" -n
-  echo "$USER $PW" >> "$CONF/initial-passwords.new"
-  echo "user $USER created"
-done
-mv "$CONF/initial-passwords.new" "$CONF/initial-passwords"
+[ $# = 0 ] || "$(dirname "$(readlink -f "$0")")/set-users.sh" --new-only "$@"

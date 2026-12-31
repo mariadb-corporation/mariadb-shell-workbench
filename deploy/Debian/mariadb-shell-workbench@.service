@@ -16,6 +16,8 @@ Environment=THEIA_WEBVIEW_EXTERNAL_ENDPOINT=webview.{{hostname}}
 EnvironmentFile=/etc/mariadb-shell-workbench/workbench.env
 # Socket srwxrwx--- <user>:www-data (group from the setgid directory).
 UMask=0007
+# Not for a user set-users.sh disabled. A condition, as Restart= would try a failed start again.
+ExecCondition=+/usr/bin/python3 /usr/local/lib/mariadb-shell-workbench/workbench-spawner.py allowed %i
 ExecStartPre=+/usr/bin/install -d -o %i -g www-data -m 2750 /run/mariadb-shell-workbench/%i
 ExecStartPre=+/usr/bin/install -d -o root -g www-data -m 0750 /run/mariadb-shell-workbench/ide.d
 # A socket left there from an earlier start: ExecStartPost would move it before Theia replaces it.

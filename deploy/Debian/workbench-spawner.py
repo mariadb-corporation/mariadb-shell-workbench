@@ -7,6 +7,9 @@ X-Workbench-User, which nginx uses to pick /run/mariadb-shell-workbench/ide.d/<u
 - a Keycloak user is accepted only under a valid Linux name; a Linux account that exists must be
   in group "workbench" (so "root" or "www-data" never map to a system account), a missing one is
   created (home 0700, no password, ~/workspace);
+- a user listed in DISABLED_USERS (set-users.sh) is refused, also with a login that still counts for
+  oauth2-proxy, which asks Keycloak only once an hour;
+- a request for LOGIN_PATH ends there: is this a user who may be here? No account, no IDE;
 - the IDE is mariadb-shell-workbench@<user>.service; the spawner waits for its socket;
 - Theia binds its socket in the user's own directory; the unit's ExecStartPost
   ("workbench-spawner.py publish <user>") moves it into IDE_DIR;
@@ -40,6 +43,9 @@ SOCKET = f"{RUN_DIR}/spawner.sock"
 # directory (ExecStartPre: RUN_DIR/<user>) can take its place.
 IDE_DIR = f"{RUN_DIR}/ide.d"
 GROUP = "workbench"
+DISABLED_USERS = "/etc/mariadb-shell-workbench/disabled-users"
+# Asked by nginx for what is not a user's own, such as /grafana/.
+LOGIN_PATH = "/login"
 NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 IDLE_SECONDS = int(os.environ.get("WORKBENCH_IDLE_MINUTES", "90")) * 60
 START_TIMEOUT = 120
@@ -131,6 +137,15 @@ def listening(user):
             return True
         except OSError:
             return False
+
+
+def disabled(user):
+    """True if set-users.sh took the user's access away."""
+    try:
+        with open(DISABLED_USERS) as f:
+            return user in f.read().split()
+    except FileNotFoundError:
+        return False
 
 
 def ensure_account(user):
@@ -256,7 +271,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not NAME.match(user):
             log(f"refused login name {user!r}")
             return self.reply(403, cookies)
+        if disabled(user):
+            return self.reply(403, cookies)
+        if self.path == LOGIN_PATH:
+            return self.reply(202, cookies)
         with lock_for(user):
+            if disabled(user):    # while this request waited
+                return self.reply(403, cookies)
             if not ensure_account(user):
                 log(f"refused {user}: existing account not in group {GROUP}")
                 return self.reply(403, cookies)
@@ -308,10 +329,12 @@ def main():
 
 
 if __name__ == "__main__":
-    commands = {"adopt": adopt_daemons, "publish": publish}
+    commands = {"adopt": adopt_daemons, "publish": publish,
+                # ExecCondition of the IDE: a start that a request asked for just before is refused too
+                "allowed": lambda user: int(disabled(user))}
     if len(sys.argv) == 3 and sys.argv[1] in commands and NAME.match(sys.argv[2]):
         sys.exit(commands[sys.argv[1]](sys.argv[2]))
     elif len(sys.argv) == 1:
         main()
     else:
-        sys.exit(f"usage: {sys.argv[0]} [adopt|publish <user>]")
+        sys.exit(f"usage: {sys.argv[0]} [adopt|publish|allowed <user>]")
