@@ -10,7 +10,8 @@ VS Code extensions: the MariaDB Shell extension (its `.vsix` comes from the sepa
 formerly MariaDB Code / `mariadb-code`; checked out next to this one as `../mariadb-shell-agent`).
 It runs from a server of one's own behind nginx, oauth2-proxy and Keycloak: one IDE for one user on
 a Raspberry Pi (`deploy/Raspberry-Pi-OS/`), or one IDE per Linux user on a Debian or Ubuntu server
-(`deploy/Debian/`, also as a Proxmox LXC template, `deploy/Proxmox/`). It can be shown inside cloud vendor
+(`deploy/Debian/`, built there or from a release's server package, also as a Proxmox LXC template,
+`deploy/Proxmox/`). It can be shown inside cloud vendor
 consoles by userscripts, and also builds as a desktop app (Electron, `electron/`,
 `npm run build:standalone`) with both extensions bundled.
 

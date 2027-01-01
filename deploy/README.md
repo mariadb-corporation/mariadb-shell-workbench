@@ -11,7 +11,8 @@ your own CA, or from one the setup makes, for a machine without a public name
 | [`Raspberry-Pi-OS/`](Raspberry-Pi-OS/README.md) | A Raspberry Pi 4 or 5 with Raspberry Pi OS (64-bit) | One, for one Linux user; uses `Debian/`'s base, Keycloak and REST scripts |
 | [`Proxmox/`](Proxmox/README.md) | A Proxmox VE cluster: a ready-made container template of the `Debian/` setup | As `Debian/` |
 
-The first two build the app on the target (its native modules are built for the target's architecture), in
+`Debian/` installs from a release's server package, or builds the app on the target, as
+`Raspberry-Pi-OS/` does (its native modules are built for the target's architecture), in
 `/opt/mariadb-shell-workbench`, from a copy of this working tree that `deploy-workbench.sh` sends
 from the development machine together with the locally unpacked MariaDB extensions
 (`npm run plugin:mariadb`, `npm run plugin:mariadb-shell-agent`).

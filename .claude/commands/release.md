@@ -21,8 +21,8 @@ Split that string on whitespace. The positions are:
 4. **The shell pin**: `MARIADB_SHELL_TAG`'s default in
    `scripts/fetch-bundled-tools.mjs`, the mariadb-corporation/mariadb-shell
    release unpacked into `bundle/mariadb-shell`. `deploy/Debian/setup-base.sh`
-   has the same default, for the Proxmox template: the two must be equal, or
-   the template's build fails.
+   has the same default, for the server packages and the Proxmox template:
+   the two must be equal, or the packages' build fails.
 5. **The daemon pin**: `MARIADB_RESTD_TAG`'s default in
    `scripts/fetch-bundled-tools.mjs`, the mariadb-corporation/rest-daemon
    release unpacked into `bundle/mariadb-restd`.
@@ -352,7 +352,7 @@ keeps waiting; a run left unapproved for 30 days fails.
 
 When it ends, report each job's result
 (`gh run view <run-id> --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"'`):
-six builds, `Proxmox template`, two `Sign (macos-…)` and `Record the signing`; `Approve the
+six builds, two `Server package (…)`, `Proxmox template`, two `Sign (macos-…)` and `Record the signing`; `Approve the
 Windows signing`, two `Sign the app (windows-…)`, two `Installer (windows-…)`,
 two `Sign the installer (windows-…)` and `Record the Windows signing`. If a
 job failed,
@@ -393,8 +393,8 @@ the repository: stop and report it. A tag pushed by mistake can only be
 deleted by an admin, too.
 
 Then a dry run, which checks that the tag is on the build's commit, that the
-run signed its macOS packages and Windows installers, that all six platforms
-and the Proxmox template are in the run, and
+run signed its macOS packages and Windows installers, that all six platforms,
+both server packages and the Proxmox template are in the run, and
 prints the release notes:
 
 ```bash
@@ -428,7 +428,10 @@ gh release view v<version> --json isPrerelease,isDraft,tagName,targetCommitish,a
 - `isPrerelease` must be `true` and `isDraft` `false`.
 - The tag must point at the merge commit:
   `git fetch --tags origin && git rev-parse v<version>^{commit}`.
-- The assets must be eleven: `SHA256SUMS` and, with
+- The assets must be fourteen: `SHA256SUMS`,
+  `mariadb-shell-workbench-server-<version>-linux-x64.tar.gz`,
+  `mariadb-shell-workbench-server-<version>-linux-arm64.tar.gz`,
+  `debian-13-mariadb-shell-workbench_<version>_amd64.tar.zst` and, with
   `mariadb-shell-workbench-<version>-` in front, `mac-arm64.dmg`,
   `mac-arm64.zip`, `mac-x64.dmg`, `mac-x64.zip`, `linux-x86_64.AppImage`,
   `linux-x64.tar.gz`, `linux-arm64.AppImage`, `linux-arm64.tar.gz`,

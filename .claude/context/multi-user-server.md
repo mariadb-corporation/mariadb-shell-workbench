@@ -128,10 +128,18 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     quadlet, as its image knows the public CAs only and podman 4's quadlet reads no drop-ins), and both names lead to
     127.0.0.1 in `/etc/hosts` where they do not resolve. The own CA is limited to `<host>` by name
     constraints, which must exclude IP addresses too (a kind of name not listed is unlimited), so another host name gets a new CA, which browsers have to trust again.
-  - Proxmox template (`deploy/Proxmox/`): made with Proxmox's DAB, which needs LXC but no Proxmox. DAB runs as a
+  - Server package (`build-package.sh`, `install-package.sh`): what `setup-base.sh` downloads as its publishers
+    have it, with their checksums, the two images as archives, and the built tree without `node_modules`: `lib/backend`
+    is one bundle with its native modules beside it. Only Debian's packages come from elsewhere at the install.
+    `setup-base.sh` serves both ways (`DOWNLOAD_TO`, `DOWNLOADS`). Built on Debian 13: the native
+    modules need its glibc, so not for Ubuntu 24.04.
+  - The dba plugin of mariadb-shell-plugins calls these by name, on servers of other releases than its own, so they
+    stay where they are and keep their arguments: the package's `install.sh`, and in `deploy/Debian/`
+    `configure-workbench.sh`, `set-users.sh`, `install-keycloak.sh` (to wait for it) and `is-manager.py`.
+  - Proxmox template (`deploy/Proxmox/`): the server package installed, made with Proxmox's DAB, which needs LXC but no Proxmox. DAB runs as a
     user, so its container is unprivileged, and that user needs a group of its own on the work folder. DAB
     bootstraps without a network and brings `lo` up, which fails with a shared one: `run-dab.sh` restarts
-    the container with Docker's network for npm and podman, and with `/sys` and `/dev/shm`, which podman
+    the container with Docker's network for apt, and with `/sys` and `/dev/shm`, which podman
     needs. No systemd runs in it. DAB's `tar` drops extended attributes without `TAR_OPTIONS`.
     `dab exec` and `pct exec` have no `/usr/local/bin` in their PATH. The empty `/etc/machine-id` makes a container's
     first boot apply systemd's presets, which enables installed services again: disabling one in

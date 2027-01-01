@@ -34,7 +34,10 @@ browser -> nginx :443  <host>, webview.<host>        (see Certificates)
 | `set-users.sh` | - | Makes users, takes their access away or gives it back, and sets the managers (see "Users") |
 | `keycloak-login.sh` | - | Sourced by the two above: `kcadm`, logged in |
 | `is-manager.py` | - | Says whether a user is a manager now (see "Users") |
-| `build-workbench.sh` | - | The build itself, run by `setup-workbench.sh` |
+| `build-workbench.sh` | - | The build itself, run by `setup-workbench.sh` and `build-package.sh` |
+| `build-package.sh` | - | On any machine with Docker: builds the server package (see below) |
+| `install-package.sh` | - | In the package: installs it |
+| `configure-workbench.sh` | `/usr/local/sbin/configure-workbench` | After that: host name, certificate, Keycloak and its users, in one command |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |
 | `mariadb-shell-workbench@.service` | `/etc/systemd/system/` | One IDE per user: socket, sandbox, memory and CPU limits, `dev@mariadb` install |
@@ -47,7 +50,27 @@ Secrets live in `/etc/mariadb-shell-workbench/` (root, mode 600): Keycloak's dat
 admin passwords, the client secret, the initial passwords of the users `set-users.sh` created.
 They never appear on a command line: other users on the server can read process lists.
 
-## Setup
+## From the server package
+
+Each release has the Workbench built for a server on Debian 13, for x64 and arm64, with everything that
+does not come from Debian: Node.js, MariaDB Shell, and the images of Keycloak and oauth2-proxy. The
+server needs Debian's package source, or a mirror of it, and nothing else from the internet, nor a
+compiler. As root there:
+
+```sh
+tar -xzf mariadb-shell-workbench-server-<version>-linux-<arch>.tar.gz
+mariadb-shell-workbench-server-<version>-linux-<arch>/app/deploy/Debian/install-package.sh
+configure-workbench workbench.lan alice bob
+```
+
+The certificate is one of the server's own CA unless `CERTIFICATE` says otherwise ([Certificates](#certificates)).
+The users' first passwords are in `/etc/mariadb-shell-workbench/initial-passwords`. A newer package is
+installed the same way: it stops the running IDEs, and `configure-workbench` with the same host name completes it.
+
+To build one, with both MariaDB extensions unpacked in `plugins/`, `deploy/Debian/build-package.sh` needs
+Docker only (`DOCKER_HOST=ssh://<user>@<host>` for another machine's).
+
+## Setup from the source tree
 
 DNS: `<host>` and `webview.<host>` point to the server, and ports 80 and 443 reach it (Let's
 Encrypt). Copy this folder to the server (`scp -r deploy/Debian root@<host>:workbench-setup`) and

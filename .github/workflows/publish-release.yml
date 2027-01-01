@@ -1,7 +1,7 @@
 name: Publish Release
 
 # Turns a successful Workbench-Release run (release.yml) into a GitHub release: the packages of
-# all six platforms and the Proxmox template plus SHA256SUMS, tagged on the commit that run built. Started by hand, as
+# all six platforms, the server packages and the Proxmox template plus SHA256SUMS, tagged on the commit that run built. Started by hand, as
 # MariaDB Shell's publish-release.yml is, so that a build can be tried before it is published.
 # Only a run started with sign=true can be published: its macOS packages are signed and
 # notarized and its Windows installers signed, which its macos-signed-<Team ID> and
@@ -93,7 +93,11 @@ jobs:
           find artifacts -type f -exec mv {} dist/ \;
           # One artifact per platform; a missing one means the run is not the one expected.
           for platform in mac-arm64 mac-x64 linux-x64 linux-arm64 win-x64 win-arm64; do
-            ls dist | grep -q -- "-$platform\." || { echo "No package for $platform in run $RUN_ID." >&2; exit 1; }
+            ls dist | grep -v -- -server- | grep -q -- "-$platform\." || { echo "No package for $platform in run $RUN_ID." >&2; exit 1; }
+          done
+          for platform in linux-x64 linux-arm64; do
+            ls dist/mariadb-shell-workbench-server-*-"$platform".tar.gz >/dev/null ||
+              { echo "No server package for $platform in run $RUN_ID." >&2; exit 1; }
           done
           ls dist/debian-13-mariadb-shell-workbench_*_amd64.tar.zst >/dev/null ||
             { echo "No Proxmox template in run $RUN_ID." >&2; exit 1; }
@@ -139,9 +143,12 @@ jobs:
           | Linux arm64 | \`mariadb-shell-workbench-$VERSION-linux-arm64.AppImage\` (or \`.tar.gz\`) |
           | Windows x64 | \`mariadb-shell-workbench-$VERSION-win-x64.exe\` |
           | Windows arm64 | \`mariadb-shell-workbench-$VERSION-win-arm64.exe\` |
+          | Debian 13 server with several users, x64 | \`mariadb-shell-workbench-server-$VERSION-linux-x64.tar.gz\` |
+          | Debian 13 server with several users, arm64 | \`mariadb-shell-workbench-server-$VERSION-linux-arm64.tar.gz\` |
           | Proxmox VE (LXC template, for a server with several users) | \`debian-13-mariadb-shell-workbench_${VERSION}_amd64.tar.zst\` |
 
-          [How to use the Proxmox template](https://github.com/$REPO/tree/$TAG/deploy/Proxmox).
+          [How to install a server package](https://github.com/$REPO/tree/$TAG/deploy/Debian#from-the-server-package),
+          [how to use the Proxmox template](https://github.com/$REPO/tree/$TAG/deploy/Proxmox).
 
           The macOS packages are signed with MariaDB's Developer ID and notarized by Apple. The
           Windows installers and the app they install are signed by MariaDB USA, Inc.

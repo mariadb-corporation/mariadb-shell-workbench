@@ -8,13 +8,14 @@ needs one command. It holds no certificate, password or SSH key; each container 
 | --- | --- | --- |
 | `build-template.sh` | On any machine with Docker | Builds the template in a Docker container it creates and removes |
 | `run-dab.sh` | In that container | Makes the template with Proxmox's [Debian Appliance Builder](https://pve.proxmox.com/wiki/Debian_Appliance_Builder) (DAB) |
-| `prepare-template.sh` | In DAB's LXC container | Installs and builds everything, then removes what must not be in a template |
-| `configure-workbench.sh` | In a container made from the template, as `configure-workbench` | Host name, certificate, Keycloak and its users |
+| `prepare-template.sh` | In DAB's LXC container | Installs the [server package](../Debian/README.md#from-the-server-package), then removes what must not be in a template |
+| `../Debian/configure-workbench.sh` | In a container made from the template, as `configure-workbench` | Host name, certificate, Keycloak and its users |
 
 ## Building the template
 
-Each release is published with its template; build one to try a change. No Proxmox host is needed, only Docker
-with about 8 GB of memory, and both MariaDB extensions unpacked in `plugins/`:
+Each release is published with its template; build one to try a change. No Proxmox host is needed, only
+Docker, and both MariaDB extensions unpacked in `plugins/`. It builds the server package first, unless
+`PACKAGE=<file>` names one:
 
 ```sh
 deploy/Proxmox/build-template.sh                                     # into dist/
