@@ -31,9 +31,9 @@
   which `setup-keycloak.sh` takes from the installed MariaDB Shell or `MARIADB_MCP_THEME`).
 - `deploy/Debian/setup-certificate.sh` → the site's certificate (`CERTIFICATE=letsencrypt|own|files`), run by
   `setup-keycloak.sh` and both setups' `setup-workbench.sh`; `build-workbench.sh` → the build alone.
-- `deploy/Proxmox/` → the LXC template: `build-template.sh root@<Proxmox host>` (development machine),
-  `prepare-template.sh` (build container), `configure-workbench.sh <host> <user>...` (each container made
-  from it).
+- `deploy/Proxmox/` → the LXC template: `build-template.sh` (any machine with Docker, and `release.yml`),
+  `run-dab.sh` (its Docker container), `prepare-template.sh` (DAB's LXC container in that),
+  `configure-workbench.sh <host> <user>...` (each container made from it).
 - `deploy/Raspberry-Pi-OS/` → one IDE for one user on a fresh Raspberry Pi OS: Debian's base, Keycloak
   and realm scripts plus its own `setup-workbench.sh` (system unit as `<user>` on 127.0.0.1:3000,
   oauth2-proxy upstream, nginx with `/sso`); `deploy-workbench.sh` = Debian's with

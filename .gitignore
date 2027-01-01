@@ -5,6 +5,8 @@ gen-webpack.config.js
 gen-webpack.node.config.js
 plugins/
 *.log
+# Proxmox templates (deploy/Proxmox/build-template.sh).
+/dist/
 .DS_Store
 tools/firefox-control/firefox-profile/
 *.png

@@ -128,9 +128,12 @@ Part of the architecture: the multi-user server of `deploy/Debian/` and the REST
     quadlet, as its image knows the public CAs only and podman 4's quadlet reads no drop-ins), and both names lead to
     127.0.0.1 in `/etc/hosts` where they do not resolve. The own CA is limited to `<host>` by name
     constraints, which must exclude IP addresses too (a kind of name not listed is unlimited), so another host name gets a new CA, which browsers have to trust again.
-  - Proxmox template (`deploy/Proxmox/`): `build-template.sh` works through `pct exec`, so the build
-    container needs no SSH key or known address; `vzdump`'s archive serves as the template.
-    `pct exec` has no `/usr/local/bin` in its PATH. The empty `/etc/machine-id` makes a container's
+  - Proxmox template (`deploy/Proxmox/`): made with Proxmox's DAB, which needs LXC but no Proxmox. DAB runs as a
+    user, so its container is unprivileged, and that user needs a group of its own on the work folder. DAB
+    bootstraps without a network and brings `lo` up, which fails with a shared one: `run-dab.sh` restarts
+    the container with Docker's network for npm and podman, and with `/sys` and `/dev/shm`, which podman
+    needs. No systemd runs in it. DAB's `tar` drops extended attributes without `TAR_OPTIONS`.
+    `dab exec` and `pct exec` have no `/usr/local/bin` in their PATH. The empty `/etc/machine-id` makes a container's
     first boot apply systemd's presets, which enables installed services again: disabling one in
     the template has no effect. Proxmox makes the SSH host keys when it creates a container.
   - Framed by a console: `frame-ancestors` for both host names (the webview host also allows the

@@ -1,6 +1,7 @@
 name: Workbench-Release
 
-# Builds the desktop app (scripts/build-standalone.sh) for the six platforms. Started by hand
+# Builds the desktop app (scripts/build-standalone.sh) for the six platforms, and the Workbench's
+# template for Proxmox VE (deploy/Proxmox). Started by hand
 # only, as MariaDB Shell's release build is; /release starts it on release/candidate with the
 # packages signed:
 #   gh workflow run release.yml --ref release/candidate -f sign=true
@@ -146,6 +147,43 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
+
+  # ==========================================================================
+  # MAKE THE PROXMOX TEMPLATE (every run)
+  #
+  # The multi-user Workbench as an LXC template for Proxmox VE (deploy/Proxmox), which runs on x64
+  # only. Made in a Docker container; no Proxmox host is involved.
+  # ==========================================================================
+  proxmox-template:
+    name: Proxmox template
+    runs-on: ubuntu-24.04
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # As build-standalone.sh does with MARIADB_EXTENSIONS_FROM=releases.
+      - name: Fetch the MariaDB extensions
+        run: node scripts/fetch-extensions.mjs
+
+      # DAB builds as a user, in a user namespace: Ubuntu's AppArmor leaves it no rights in there, also
+      # in a privileged container.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Build the template
+        run: deploy/Proxmox/build-template.sh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mariadb-shell-workbench-proxmox-x64
+          path: dist/*.tar.zst
+          if-no-files-found: error
+          compression-level: 0
 
   # ==========================================================================
   # SIGN THE WINDOWS APP (only when started with sign=true)

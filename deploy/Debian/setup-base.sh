@@ -34,7 +34,8 @@ if [ "${SSH_KEYS_ONLY:-yes}" != no ] && [ ! -f /etc/ssh/sshd_config.d/00-workben
     > /etc/ssh/sshd_config.d/00-workbench.conf
   # Not a reload: sshd loses the port when systemd's ssh.socket holds it (Proxmox's Debian container
   # template). Open sessions survive the restart. try-: there, ssh.service may also not be running.
-  sshd -t && systemctl try-restart ssh
+  # No systemd runs where a template is built.
+  if [ -d /run/systemd/system ]; then sshd -t && systemctl try-restart ssh; fi
 fi
 
 apt-get update -qq

@@ -274,7 +274,9 @@ build legs make the unpacked app (`--dir`), and a job per architecture then make
 from it (`electron-builder --prepackaged`), so that the app can be signed in between; the installer
 leaves out electron-builder's `elevate.exe` (`nsis.packElevateHelper: false`), which only
 electron-updater uses, for per-machine installs. A run takes about 40 minutes; the release tags of
-the shell, the REST daemon and both extensions are the ones pinned in the fetch scripts.
+the shell, the REST daemon and both extensions are the ones pinned in the fetch scripts. One more job,
+on x64 Linux, builds the Proxmox template of the multi-user Workbench
+([deploy/Proxmox](deploy/Proxmox/README.md)), which nothing signs; Publish Release refuses a run without it.
 
 With `sign=true`, which only `release/candidate` can use, a job per macOS architecture signs the
 app with MariaDB's Developer ID and the hardened runtime (`packaging/macos/entitlements.plist`),

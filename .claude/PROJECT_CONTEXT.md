@@ -79,9 +79,8 @@ Read this index first, then only the files the task touches. Current state and n
    the notices with the pinned extensions (see `context/gotchas.md`).
 3. MariaDB Shell Agent: bridge the Web Shell's WebSockets if the terminal or live-browser features are
    needed (`mariadb-shell-agent` work).
-4. The Proxmox template: publish it with the releases (CI has no Proxmox host to build it on), and use
-   it for the management node of mariadb-shell-plugins' topology manager, which also puts the
-   project file and an SSH key of its own on that node.
+4. Hetzner Cloud: the Workbench as a snapshot, or installed on a plain Debian 13 server (Hetzner takes no
+   new apps, and a snapshot stays in its project).
 5. Sandboxes and REST daemons as systemd services of their own on the multi-user server (one per
    user and deployment, `Restart=on-failure`, started at boot), so web apps served from them
    survive reboots and crashes; today the spawner only moves them out of the IDE's cgroup. Needs
