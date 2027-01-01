@@ -1,78 +1,47 @@
 #!/bin/bash
-# Builds an LXC template with the Workbench on a Proxmox VE host: in a container made for it, which is
-# destroyed afterwards. Run on the development machine, with both MariaDB extensions unpacked in plugins/.
-# The Proxmox host has the build container's architecture; the container needs the internet.
+# Builds the LXC template with the Workbench, with Proxmox's Debian Appliance Builder (DAB) in a Docker
+# container. Needs Docker (Linux containers) with about 8 GB of memory, no Proxmox host, and both MariaDB
+# extensions unpacked in plugins/. The template is for the architecture Docker runs on: DAB emulates none.
 #
-#   deploy/Proxmox/build-template.sh root@<Proxmox host>
+#   deploy/Proxmox/build-template.sh [<folder for the template>]     (dist/)
 #
-# Settings, from the environment:
-#   STORAGE           storage of the build container's disk (local-lvm)
-#   TEMPLATE_STORAGE  directory storage with Debian's template, where the result goes too (local)
-#   NETWORK           the build container's network (name=eth0,bridge=vmbr0,ip=dhcp)
-#   CTID              its ID (the next free one)
-#   KEEP=1            leaves the container there when the build fails, for a look
+# DOCKER_HOST=ssh://<user>@<host> builds on another machine. Settings, from the environment:
+#   COMPRESSOR   DAB's: zstd-max (smallest), or zstd for a faster build
+#   KEEP=1       leaves the build container there when the build fails, for a look
 set -euo pipefail
+OUT=${1:-dist}
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 cd "$(dirname "$0")/../.."
-PVE=${1:?usage: $0 root@<Proxmox host>}
-STORAGE=${STORAGE:-local-lvm}
-TEMPLATE_STORAGE=${TEMPLATE_STORAGE:-local}
-NETWORK=${NETWORK:-name=eth0,bridge=vmbr0,ip=dhcp}
+# debian:trixie
+IMAGE=debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 VERSION=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json | head -1)
-APP=/opt/mariadb-shell-workbench
 ls -d plugins/mariadb.mariadb-shell plugins/mariadb.mariadb-shell-agent >/dev/null ||
   { echo "unpack both MariaDB extensions first (npm run plugin:mariadb, plugin:mariadb-shell-agent)" >&2; exit 1; }
+# The shell beside the Workbench is the one the desktop app bundles.
+SHELL_TAG=$(sed -n "s/.*process.env.MARIADB_SHELL_TAG || '\(.*\)'.*/\1/p" scripts/fetch-bundled-tools.mjs)
+grep -qxF "MARIADB_SHELL_TAG=\${MARIADB_SHELL_TAG:-$SHELL_TAG}" deploy/Debian/setup-base.sh ||
+  { echo "deploy/Debian/setup-base.sh installs another MariaDB Shell than the app bundles ($SHELL_TAG)" >&2; exit 1; }
 
-# Runs a command on the Proxmox host, each argument as it is.
-pve() { ssh -o BatchMode=yes "$PVE" "$(printf '%q ' "$@")"; }
-
-DEBIAN=$(pve pveam list "$TEMPLATE_STORAGE" | awk '/debian-13-standard/ {print $1}' | sort -V | tail -1)
-[ -n "$DEBIAN" ] || { echo "no debian-13-standard template in $TEMPLATE_STORAGE: pveam update; pveam download $TEMPLATE_STORAGE <template>" >&2; exit 1; }
-CTID=${CTID:-$(pve pvesh get /cluster/nextid)}
-DUMP=/var/tmp/workbench-template-$CTID
-
-if pve pct config "$CTID" >/dev/null 2>&1; then echo "there is a container $CTID already" >&2; exit 1; fi
-
-# Also after an interrupt, when what ran on the host goes on there and holds the container's lock for a
-# while. Only a container with this script's description is its own.
+# Privileged: DAB starts an LXC container in it. Volumes, as the container's own file system is an
+# overlay, on which podman in the template could not put another.
+BUILDER=$(docker run -d --privileged --cgroupns private -v /build -v /var/tmp "$IMAGE" sleep infinity)
 finish() {
   status=$?
   trap '' INT TERM
-  if [ "$status" != 0 ] && [ "${KEEP:-}" = 1 ]; then echo "container $CTID is left on $PVE" >&2; return; fi
-  for _ in $(seq 60); do
-    pve pct config "$CTID" 2>/dev/null | grep -q "^description: $ABOUT" || break
-    pve pct stop "$CTID" >/dev/null 2>&1 || true
-    pve pct destroy "$CTID" --purge 1 >/dev/null 2>&1 && break
-    sleep 5
-  done
-  if pve pct config "$CTID" 2>/dev/null | grep -q "^description: $ABOUT"; then
-    echo "could not remove the build container: on $PVE, pct stop $CTID; pct destroy $CTID; rm -r $DUMP" >&2
-  else
-    pve rm -rf "$DUMP" || true
-  fi
+  if [ "$status" != 0 ] && [ "${KEEP:-}" = 1 ]; then echo "container $BUILDER is left" >&2; return; fi
+  docker rm -fv "$BUILDER" >/dev/null
 }
-ABOUT="Builds the MariaDB Shell Workbench template"
 trap finish EXIT
-# A Theia build needs about 4 GB of memory; nesting: systemd and podman.
-pve pct create "$CTID" "$DEBIAN" --hostname workbench-template --unprivileged 1 --features nesting=1 \
-  --cores 4 --memory 8192 --swap 0 --rootfs "$STORAGE:24" --net0 "$NETWORK" --description "$ABOUT"
-pve pct start "$CTID"
-pve pct exec "$CTID" -- bash -c 'for _ in $(seq 60); do getent hosts deb.debian.org >/dev/null && exit; sleep 1; done; echo "the container has no network" >&2; exit 1'
 
-# As deploy-workbench.sh, which leaves out the same folders: the files git knows or would add - so nothing ignored, such as private/ - and the MariaDB extensions.
+# As deploy-workbench.sh, which leaves out the same folders: the files git knows or would add - so nothing
+# ignored, such as private/ - and the MariaDB extensions.
 { git ls-files -z --cached --others --exclude-standard -- . ':!electron' ':!tools' ':!.claude' ':!.github'; find plugins/mariadb.* \( -type f -o -type l \) -print0; } |
-  COPYFILE_DISABLE=1 tar -cz --null -T - -f - |
-  pve pct exec "$CTID" -- bash -c "mkdir -p $APP && tar -xz --no-same-owner -C $APP"
-pve pct exec "$CTID" -- "$APP/deploy/Proxmox/prepare-template.sh"
-
-pve pct shutdown "$CTID" --timeout 120
-pve mkdir -p "$DUMP"
-pve vzdump "$CTID" --mode stop --compress zstd --dumpdir "$DUMP" --quiet 1
-NAME=$(pve bash -c "
-  set -e
-  arch=\$(dpkg --print-architecture)
-  name=debian-13-mariadb-shell-workbench_${VERSION}_\$arch.tar.zst
-  target=\$(pvesm path $TEMPLATE_STORAGE:vztmpl/\$name)
-  mv $DUMP/*.tar.zst \"\$target.new\"
-  mv \"\$target.new\" \"\$target\"
-  echo \$name")
-echo "$TEMPLATE_STORAGE:vztmpl/$NAME"
+  COPYFILE_DISABLE=1 tar -cz --no-xattrs --null -T - -f - |
+  docker exec -i "$BUILDER" sh -c 'cat > /build/tree.tar.gz'
+docker cp -q deploy/Proxmox/run-dab.sh "$BUILDER:/build/run-dab.sh"
+docker exec "$BUILDER" bash /build/run-dab.sh "$VERSION" "${COMPRESSOR:-zstd-max}"
+NAME=$(docker exec "$BUILDER" sh -c 'cd /build && ls debian-13-*.tar.zst')
+docker cp "$BUILDER:/build/$NAME" "$OUT/$NAME.new"
+mv "$OUT/$NAME.new" "$OUT/$NAME"
+echo "$OUT/$NAME"

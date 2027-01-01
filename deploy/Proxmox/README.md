@@ -6,23 +6,26 @@ needs one command. It holds no certificate, password or SSH key; each container 
 
 | File | Runs | What |
 | --- | --- | --- |
-| `build-template.sh` | On the development machine | Builds the template on a Proxmox host, in a container it creates and destroys |
-| `prepare-template.sh` | In that container | Installs and builds everything, then removes what must not be in a template |
+| `build-template.sh` | On any machine with Docker | Builds the template in a Docker container it creates and removes |
+| `run-dab.sh` | In that container | Makes the template with Proxmox's [Debian Appliance Builder](https://pve.proxmox.com/wiki/Debian_Appliance_Builder) (DAB) |
+| `prepare-template.sh` | In DAB's LXC container | Installs and builds everything, then removes what must not be in a template |
 | `configure-workbench.sh` | In a container made from the template, as `configure-workbench` | Host name, certificate, Keycloak and its users |
 
 ## Building the template
 
-With both MariaDB extensions unpacked in `plugins/`, root SSH to a Proxmox host, and Debian's
-template there (`pveam download local debian-13-standard_...`):
+Each release is published with its template; build one to try a change. No Proxmox host is needed, only Docker
+with about 8 GB of memory, and both MariaDB extensions unpacked in `plugins/`:
 
 ```sh
-STORAGE=local-lvm deploy/Proxmox/build-template.sh root@<Proxmox host>
+deploy/Proxmox/build-template.sh                                     # into dist/
+DOCKER_HOST=ssh://<user>@<host> deploy/Proxmox/build-template.sh     # on another machine's Docker
 ```
 
-The script's header lists the other settings, such as a fixed address where the network has no
-DHCP. The build container uses 8 GB of memory. The result is
-`debian-13-mariadb-shell-workbench_<version>_<arch>.tar.zst` in the template storage; copy it to
-the other nodes' storage, or use a shared one.
+The template is for the architecture Docker runs on; Proxmox VE is x64. The build container is
+privileged, as DAB starts an LXC container in it. The result,
+`debian-13-mariadb-shell-workbench_<version>_<arch>.tar.zst`, goes into the template storage of a
+Proxmox host (`/var/lib/vz/template/cache` for the storage `local`), of each one that is to have a
+Workbench.
 
 ## A Workbench from it
 

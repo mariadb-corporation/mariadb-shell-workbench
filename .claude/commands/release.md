@@ -20,7 +20,9 @@ Split that string on whitespace. The positions are:
    release whose `mariadb-shell-agent-<v>-universal.vsix` the app bundles.
 4. **The shell pin**: `MARIADB_SHELL_TAG`'s default in
    `scripts/fetch-bundled-tools.mjs`, the mariadb-corporation/mariadb-shell
-   release unpacked into `bundle/mariadb-shell`.
+   release unpacked into `bundle/mariadb-shell`. `deploy/Debian/setup-base.sh`
+   has the same default, for the Proxmox template: the two must be equal, or
+   the template's build fails.
 5. **The daemon pin**: `MARIADB_RESTD_TAG`'s default in
    `scripts/fetch-bundled-tools.mjs`, the mariadb-corporation/rest-daemon
    release unpacked into `bundle/mariadb-restd`.
@@ -204,8 +206,9 @@ the PR can be reviewed a step at a time. Skip a step whose version does not
 move. After each, `git status --short` must list exactly the files named.
 
 1. **The pins** (`scripts/fetch-extensions.mjs`,
-   `scripts/fetch-bundled-tools.mjs`): change the default tag of each pin
-   that moves, and nothing else. In `fetch-bundled-tools.mjs`, also update the
+   `scripts/fetch-bundled-tools.mjs`, and `deploy/Debian/setup-base.sh` for
+   the shell): change the default tag of each pin that moves, and nothing
+   else. In `fetch-bundled-tools.mjs`, also update the
    example archive names in the comment above `tools` when the shell or daemon
    pin moves. Commit as "Bundle …", naming each component and its new
    version.
@@ -349,7 +352,7 @@ keeps waiting; a run left unapproved for 30 days fails.
 
 When it ends, report each job's result
 (`gh run view <run-id> --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"'`):
-six builds, two `Sign (macos-…)` and `Record the signing`; `Approve the
+six builds, `Proxmox template`, two `Sign (macos-…)` and `Record the signing`; `Approve the
 Windows signing`, two `Sign the app (windows-…)`, two `Installer (windows-…)`,
 two `Sign the installer (windows-…)` and `Record the Windows signing`. If a
 job failed,
@@ -391,7 +394,7 @@ deleted by an admin, too.
 
 Then a dry run, which checks that the tag is on the build's commit, that the
 run signed its macOS packages and Windows installers, that all six platforms
-are in the run, and
+and the Proxmox template are in the run, and
 prints the release notes:
 
 ```bash
