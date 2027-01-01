@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the Workbench in /opt/mariadb-shell-workbench, from the tree that is there. Run as root by the
-# setup-workbench.sh of each setup and by Proxmox/prepare-template.sh.
+# setup-workbench.sh of each setup and by build-package.sh.
 set -euo pipefail
 cd /opt/mariadb-shell-workbench
 npm ci --no-audit --no-fund
