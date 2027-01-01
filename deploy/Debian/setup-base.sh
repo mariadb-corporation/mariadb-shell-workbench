@@ -49,6 +49,13 @@ apt-get install -qqy --no-install-recommends \
   ripgrep \
   build-essential python3 pkg-config libx11-dev libxkbfile-dev libsecret-1-dev
 
+# With a server named for all clients, MariaDB Shell logs in to it before it runs anything, also as the
+# MCP server the MariaDB extension starts: no user but root has an account there, so it would end at
+# once. The line only repeats the default, which the clients keep using.
+if [ -f /etc/mysql/mariadb.cnf ]; then
+  sed -i 's|^socket *= */run/mysqld/mysqld.sock|# &|' /etc/mysql/mariadb.cnf
+fi
+
 # Node.js for all users, from nodejs.org (the distributions ship older versions).
 if [ "$(node --version 2>/dev/null)" != "$NODE_VERSION" ]; then
   case $(uname -m) in aarch64) ARCH=arm64 ;; x86_64) ARCH=x64 ;; *) echo "unsupported arch" >&2; exit 1 ;; esac

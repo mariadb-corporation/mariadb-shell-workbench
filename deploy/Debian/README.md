@@ -33,6 +33,7 @@ browser -> nginx :443  <host>, webview.<host>        (see Certificates)
 | `setup-keycloak-realm.sh` | - | Realm `workbench`: theme, password + authenticator app flow, client, group, users |
 | `set-users.sh` | - | Makes users, takes their access away or gives it back, and sets the managers (see "Users") |
 | `keycloak-login.sh` | - | Sourced by the two above: `kcadm`, logged in |
+| `is-manager.py` | - | Says whether a user is a manager now (see "Users") |
 | `build-workbench.sh` | - | The build itself, run by `setup-workbench.sh` |
 | `setup-workbench.sh` | - | Build in `/opt/mariadb-shell-workbench`, units, spawner, oauth2-proxy, full nginx vhost |
 | `deploy-workbench.sh` | - | From the development machine: copy the tree and the MariaDB extensions, run `setup-workbench.sh` |
@@ -97,7 +98,8 @@ FRAME_ANCESTORS="https://console.example.com" deploy/Debian/deploy-workbench.sh 
   again does not let them back in. On Raspberry Pi OS, which has no spawner, only Keycloak's part
   applies: a login still open there ends within the hour.
 - **Managers** are the Keycloak group `workbench-managers`. The Workbench itself gives them nothing;
-  it is for tools of the server that check it.
+  it is for services of the server, which ask `is-manager.py <user>` as root (exit code 0 yes, 1 no,
+  2 not known): it asks Keycloak each time, so who is taken out is out at once.
 
 ## Certificates
 
